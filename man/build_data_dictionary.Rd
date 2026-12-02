@@ -7,8 +7,8 @@
 build_data_dictionary(dat, tbl_description = NULL, short_names = FALSE)
 }
 \arguments{
-\item{dat}{A \code{data.frame}, \code{tibble}, or \code{sf} object. If \code{sf}, geometry
-is dropped before profiling.}
+\item{dat}{A \code{data.frame}, \code{tibble}, or \code{sf} object. If \code{sf}, the
+geometry column gets one row describing its geometry type and CRS.}
 
 \item{tbl_description}{Optional \code{data.frame} with columns
 \code{col_names} (character) and \code{description} (character) giving manual
@@ -25,12 +25,15 @@ A tibble with columns:
 \itemize{
 \item \verb{Nome da Coluna} - column name
 \item \verb{Nome no Shapefile} - column name in the Shapefile, only when
-\code{short_names = TRUE}
+\code{short_names = TRUE}; \code{"-"} for the geometry column
 \item \verb{Tipo da Coluna} - Portuguese label of the column type
-\item \code{Valores} - sample values (categorical), range (date), or
-\code{"Cont\\u00ednua"} (numeric)
+(\code{"Geometria"} for the geometry column)
+\item \code{Valores} - sample values (categorical), range (date),
+\code{"Cont\\u00ednua"} (numeric), or geometry type and CRS (geometry,
+e.g. \code{"MULTIPOLYGON \\u00b7 EPSG:4326"})
 \item \verb{Descri\\u00e7\\u00e3o} - manual description (or \code{NA})
-\item \verb{Percentual de Obs. Ausentes} - share of missing observations (\%)
+\item \verb{Percentual de Obs. Ausentes} - share of missing observations (\%);
+empty geometries count as missing
 \item \verb{Percentual de Preenchimento} - share of non-missing observations (\%)
 }
 }

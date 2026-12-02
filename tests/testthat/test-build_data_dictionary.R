@@ -108,7 +108,10 @@ test_that("build_data_dictionary() omits shapefile names by default", {
 test_that("build_data_dictionary validates description schema and keys", {
   dat <- data.frame(a = 1:2, b = c("x", "y"))
 
-  expect_error(build_data_dictionary(dat, tbl_description = 1), "tbl_description")
+  expect_error(
+    build_data_dictionary(dat, tbl_description = 1),
+    "tbl_description"
+  )
   expect_error(
     build_data_dictionary(dat, tbl_description = data.frame(col_names = "a")),
     "tbl_description"
@@ -177,4 +180,218 @@ test_that("build_data_dictionary handles zero-row columns", {
   expect_true(all(is.na(doc[["Percentual de Obs. Ausentes"]])))
   expect_true(all(is.na(doc[["Percentual de Preenchimento"]])))
   expect_false(any(is.nan(doc[["Percentual de Obs. Ausentes"]])))
+})
+
+# sf inputs ----
+
+make_sf_fixture <- function() {
+  sf::st_sf(
+    id = 1:2,
+    nome = c("a", "b"),
+    geometry = sf::st_sfc(
+      sf::st_point(c(-46.6, -23.5)),
+      sf::st_point(c(-46.7, -23.6)),
+      crs = 4326
+    )
+  )
+}
+
+test_that("build_data_dictionary() documents the geometry column of sf input", {
+  doc <- build_data_dictionary(make_sf_fixture())
+
+  expect_equal(nrow(doc), 3)
+  expect_equal(doc[["Nome da Coluna"]], c("id", "nome", "geometry"))
+  expect_equal(doc[["Tipo da Coluna"]][3], "Geometria")
+  expect_equal(doc[["Valores"]][3], "POINT \u00b7 EPSG:4326")
+  expect_equal(doc[["Percentual de Obs. Ausentes"]][3], 0)
+  expect_equal(doc[["Percentual de Preenchimento"]][3], 100)
+})
+
+test_that("build_data_dictionary() reports a custom geometry column name", {
+  dat <- make_sf_fixture()
+  sf::st_geometry(dat) <- "geom"
+
+  doc <- build_data_dictionary(dat)
+
+  expect_equal(doc[["Nome da Coluna"]], c("id", "nome", "geom"))
+  expect_equal(doc[["Tipo da Coluna"]][3], "Geometria")
+})
+
+test_that("build_data_dictionary() places the geometry row where the column sits", {
+  dat <- make_sf_fixture()[, c("geometry", "id", "nome")]
+
+  doc <- build_data_dictionary(dat)
+
+  expect_equal(doc[["Nome da Coluna"]], c("geometry", "id", "nome"))
+})
+
+test_that("build_data_dictionary() lists the types of mixed geometries", {
+  dat <- sf::st_sf(
+    id = 1:2,
+    geometry = sf::st_sfc(
+      sf::st_point(c(0, 0)),
+      sf::st_linestring(rbind(c(0, 0), c(1, 1))),
+      crs = 4326
+    )
+  )
+
+  doc <- build_data_dictionary(dat)
+
+  expect_match(doc[["Valores"]][2], "POINT")
+  expect_match(doc[["Valores"]][2], "LINESTRING")
+})
+
+test_that("build_data_dictionary() reports a missing CRS", {
+  dat <- make_sf_fixture()
+  sf::st_crs(dat) <- NA
+
+  doc <- build_data_dictionary(dat)
+
+  expect_match(doc[["Valores"]][3], "sem CRS")
+})
+
+test_that("build_data_dictionary() counts empty geometries as missing", {
+  dat <- sf::st_sf(
+    id = 1:4,
+    geometry = sf::st_sfc(
+      sf::st_point(c(0, 0)),
+      sf::st_point(),
+      sf::st_point(c(1, 1)),
+      sf::st_point(c(2, 2)),
+      crs = 4326
+    )
+  )
+
+  doc <- build_data_dictionary(dat)
+
+  expect_equal(doc[["Percentual de Obs. Ausentes"]][2], 25)
+  expect_equal(doc[["Percentual de Preenchimento"]][2], 75)
+})
+
+test_that("build_data_dictionary() uses tbl_description for the geometry", {
+  descs <- data.frame(col_names = "geometry", description = "Localização")
+
+  doc <- build_data_dictionary(make_sf_fixture(), tbl_description = descs)
+
+  expect_equal(doc[["Descrição"]][3], "Localização.")
+  expect_true(is.na(doc[["Descrição"]][1]))
+})
+
+test_that("build_data_dictionary() gives no shapefile name to the geometry", {
+  dat <- sf::st_sf(
+    n_unidades_his_por_bloco = c(1, 2),
+    n_unidades_hmp_por_bloco = c(3, 4),
+    geometry = sf::st_sfc(
+      sf::st_point(c(0, 0)),
+      sf::st_point(c(1, 1)),
+      crs = 4326
+    )
+  )
+
+  doc <- build_data_dictionary(dat, short_names = TRUE)
+
+  expect_equal(
+    doc[["Nome no Shapefile"]],
+    c(
+      make_short_names(c(
+        "n_unidades_his_por_bloco",
+        "n_unidades_hmp_por_bloco"
+      )),
+      "-"
+    )
+  )
+})
+
+test_that("build_data_dictionary() output for data frames is unchanged", {
+  dat <- data.frame(
+    id = 1:3,
+    nome = c("a", NA, "c"),
+    data = as.Date(c("2024-01-01", "2024-02-01", NA))
+  )
+
+  expected <- tibble::tibble(
+    `Nome da Coluna` = c("id", "nome", "data"),
+    `Nome no Shapefile` = c("id", "nome", "data"),
+    `Tipo da Coluna` = c("Num\u00e9rico", "Texto", "Data"),
+    Valores = c(
+      "Cont\u00ednua",
+      "Primeiros valores: a, c",
+      "2024-01-01 / 2024-02-01"
+    ),
+    description = NA_character_,
+    `Percentual de Obs. Ausentes` = c(0, 33.33, 33.33),
+    `Percentual de Preenchimento` = c(100, 66.67, 66.67)
+  )
+  names(expected)[5] <- "Descri\u00e7\u00e3o"
+
+  expect_equal(build_data_dictionary(dat, short_names = TRUE), expected)
+})
+
+test_that("build_data_dictionary() names a CRS without an EPSG code", {
+  dat <- sf::st_transform(make_sf_fixture(), "ESRI:54009")
+
+  doc <- build_data_dictionary(dat)
+  expect_equal(doc[["Valores"]][3], "POINT \u00b7 World_Mollweide")
+})
+
+test_that("build_data_dictionary() labels a custom CRS", {
+  dat <- sf::st_transform(
+    make_sf_fixture(),
+    "+proj=laea +lat_0=-15 +lon_0=-50 +datum=WGS84 +units=m"
+  )
+
+  doc <- build_data_dictionary(dat)
+  expect_equal(doc[["Valores"]][3], "POINT \u00b7 CRS personalizado")
+})
+
+test_that("build_data_dictionary() describes a zero-row sf without a type", {
+  dat <- sf::st_sf(id = integer(0), geometry = sf::st_sfc(crs = 4326))
+
+  doc <- build_data_dictionary(dat)
+  expect_equal(doc[["Valores"]][2], "GEOMETRY \u00b7 EPSG:4326")
+})
+
+test_that("build_data_dictionary() keeps extra description columns in place", {
+  dat <- data.frame(a = 1:2, b = c("x", "y"))
+  descs <- data.frame(
+    col_names = c("a", "b"),
+    description = c("A", "B"),
+    source = c("s1", "s2")
+  )
+
+  doc <- build_data_dictionary(dat, descs)
+  expect_equal(
+    names(doc),
+    c(
+      "Nome da Coluna",
+      "Tipo da Coluna",
+      "Valores",
+      "Descrição",
+      "source",
+      "Percentual de Obs. Ausentes",
+      "Percentual de Preenchimento"
+    )
+  )
+
+  names(descs)[3] <- "valores"
+  expect_no_error(build_data_dictionary(dat, descs))
+})
+
+test_that("build_data_dictionary() labels a custom CRS with a blank name", {
+  dat <- make_sf_fixture()
+  crs <- sf::st_crs('LOCAL_CS["",LOCAL_DATUM["unknown",0],UNIT["metre",1]]')
+  dat <- suppressWarnings(sf::st_set_crs(dat, crs))
+
+  doc <- build_data_dictionary(dat)
+  expect_equal(doc[["Valores"]][3], "POINT · CRS personalizado")
+})
+
+test_that("build_data_dictionary() documents a geometry-only sf", {
+  dat <- make_sf_fixture()[, attr(make_sf_fixture(), "sf_column")]
+
+  doc <- build_data_dictionary(dat, short_names = TRUE)
+  expect_equal(doc[["Nome da Coluna"]], "geometry")
+  expect_equal(doc[["Nome no Shapefile"]], "-")
+  expect_equal(doc[["Valores"]], "POINT · EPSG:4326")
+  expect_equal(doc[["Percentual de Preenchimento"]], 100)
 })

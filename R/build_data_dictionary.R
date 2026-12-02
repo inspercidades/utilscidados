@@ -7,8 +7,8 @@
 #' missing-value statistics. Designed for datasets prepared for
 #' publication (e.g. on Dataverse).
 #'
-#' @param dat A `data.frame`, `tibble`, or `sf` object. If `sf`, geometry
-#'   is dropped before profiling.
+#' @param dat A `data.frame`, `tibble`, or `sf` object. If `sf`, the
+#'   geometry column gets one row describing its geometry type and CRS.
 #' @param tbl_description Optional `data.frame` with columns
 #'   `col_names` (character) and `description` (character) giving manual
 #'   descriptions for each column. Columns not listed receive an `NA`
@@ -21,12 +21,15 @@
 #' @return A tibble with columns:
 #'   * `Nome da Coluna` - column name
 #'   * `Nome no Shapefile` - column name in the Shapefile, only when
-#'     `short_names = TRUE`
+#'     `short_names = TRUE`; `"-"` for the geometry column
 #'   * `Tipo da Coluna` - Portuguese label of the column type
-#'   * `Valores` - sample values (categorical), range (date), or
-#'     `"Cont\u00ednua"` (numeric)
+#'     (`"Geometria"` for the geometry column)
+#'   * `Valores` - sample values (categorical), range (date),
+#'     `"Cont\u00ednua"` (numeric), or geometry type and CRS (geometry,
+#'     e.g. `"MULTIPOLYGON \u00b7 EPSG:4326"`)
 #'   * `Descri\u00e7\u00e3o` - manual description (or `NA`)
-#'   * `Percentual de Obs. Ausentes` - share of missing observations (%)
+#'   * `Percentual de Obs. Ausentes` - share of missing observations (%);
+#'     empty geometries count as missing
 #'   * `Percentual de Preenchimento` - share of non-missing observations (%)
 #'
 #' @examples
@@ -43,7 +46,10 @@ build_data_dictionary <- function(
   tbl_description = NULL,
   short_names = FALSE
 ) {
+  geom_doc <- NULL
   if (inherits(dat, "sf")) {
+    all_names <- names(dat)
+    geom_doc <- describe_geometry(dat)
     dat <- sf::st_drop_geometry(dat)
   }
   if (!is.data.frame(dat)) {
@@ -96,7 +102,7 @@ build_data_dictionary <- function(
   doc <- tibble::tibble(
     col_names = col_names,
     tipo_coluna = coltypes,
-    valores = unlist(unique_values, use.names = FALSE)
+    valores = as.character(unlist(unique_values, use.names = FALSE))
   )
 
   if (short_names) {
@@ -107,9 +113,22 @@ build_data_dictionary <- function(
     )
   }
 
+  if (!is.null(geom_doc)) {
+    geom_row <- geom_doc[c("col_names", "tipo_coluna", "valores")]
+    if (short_names) {
+      geom_row <- tibble::add_column(geom_row, short_name = "-", .after = 1)
+    }
+    doc <- dplyr::bind_rows(doc, geom_row)
+    doc <- doc[match(all_names, doc$col_names), ]
+    tbl_na_values <- dplyr::bind_rows(
+      tbl_na_values,
+      geom_doc[c("col_names", "missing_percent", "non_na_percent")]
+    )
+  }
+
   if (is.null(tbl_description)) {
     tbl_description <- tibble::tibble(
-      col_names = col_names,
+      col_names = doc$col_names,
       description = NA_character_
     )
   }
@@ -222,6 +241,57 @@ get_unique_values <- function(dat) {
   return(out)
 }
 
+#' Describe the geometry column of an sf object
+#'
+#' Returns one dictionary row with the geometry type and CRS. Empty
+#' geometries count as missing.
+#'
+#' @param x An `sf` object.
+#' @return A one-row tibble with the columns of a dictionary row, except
+#'   `short_name` and `description`.
+#' @keywords internal
+#' @noRd
+describe_geometry <- function(x) {
+  geom <- sf::st_geometry(x)
+
+  geom_type <- as.character(sf::st_geometry_type(geom, by_geometry = FALSE))
+  if (geom_type == "GEOMETRY") {
+    types <- unique(as.character(sf::st_geometry_type(geom)))
+    if (length(types) > 0) {
+      geom_type <- paste(types, collapse = ", ")
+    }
+  }
+
+  crs <- sf::st_crs(geom)
+  crs_label <- if (!is.na(crs$epsg)) {
+    paste0("EPSG:", crs$epsg)
+  } else if (is.na(crs)) {
+    "sem CRS"
+  } else if (!is.na(crs$Name) && !trimws(crs$Name) %in% c("", "unknown")) {
+    crs$Name
+  } else {
+    "CRS personalizado"
+  }
+
+  n_obs <- length(geom)
+  n_empty <- sum(sf::st_is_empty(geom))
+  missing_percent <- NA_real_
+  non_na_percent <- NA_real_
+  if (n_obs > 0) {
+    missing_percent <- round(100 * n_empty / n_obs, 2)
+    non_na_percent <- round(100 * (n_obs - n_empty) / n_obs, 2)
+  }
+
+  out <- tibble::tibble(
+    col_names = attr(x, "sf_column"),
+    tipo_coluna = "Geometria",
+    valores = paste(geom_type, crs_label, sep = " \u00b7 "),
+    missing_percent = missing_percent,
+    non_na_percent = non_na_percent
+  )
+  return(out)
+}
+
 #' Build a short comma-separated preview of unique text values
 #'
 #' @param x A character vector.
@@ -273,6 +343,13 @@ format_coltype <- function(x) {
 #' @keywords internal
 #' @noRd
 get_missing_values <- function(dat) {
+  if (ncol(dat) == 0) {
+    return(tibble::tibble(
+      col_names = character(0),
+      missing_percent = numeric(0),
+      non_na_percent = numeric(0)
+    ))
+  }
   return(
     dat |>
       dplyr::summarise(dplyr::across(
