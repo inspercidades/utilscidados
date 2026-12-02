@@ -147,7 +147,8 @@ update_metadata_workbook <- function(wb, sheet_name, updates) {
 #' metadata sheet, optionally filtered to a subset of fields.
 #'
 #' @param file_path Path to the \code{.xlsx} workbook.
-#' @param sheet_name Sheet name within the workbook.
+#' @param sheet_name Sheet name within the workbook. May be omitted only
+#'   when the workbook has a single sheet.
 #' @param fields Optional character vector of field keys (see
 #'   \code{field_map}). When \code{NULL} (default), all fields are
 #'   returned.
@@ -163,6 +164,29 @@ update_metadata_workbook <- function(wb, sheet_name, updates) {
 #'               fields = c("title", "author"))
 #' }
 read_metadata <- function(file_path, sheet_name, fields = NULL) {
+  sheets <- openxlsx::getSheetNames(file_path)
+
+  if (missing(sheet_name)) {
+    if (length(sheets) > 1) {
+      cli::cli_abort(
+        c(
+          "{.arg sheet_name} is required for workbooks with more than one sheet.",
+          "i" = "Sheets in {.file {file_path}}: {.val {sheets}}."
+        )
+      )
+    }
+    sheet_name <- sheets[1]
+  }
+
+  if (is.character(sheet_name) && !sheet_name %in% sheets) {
+    cli::cli_abort(
+      c(
+        "Sheet {.val {sheet_name}} not found in {.file {file_path}}.",
+        "i" = "Available sheets: {.val {sheets}}."
+      )
+    )
+  }
+
   df <- openxlsx::read.xlsx(file_path, sheet = sheet_name, colNames = FALSE)
 
   if (is.null(fields)) {
