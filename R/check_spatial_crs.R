@@ -6,30 +6,36 @@
 #' folder, or of a set of files, and aborts if any of them differs from the
 #' EPSG code stated in the dataset metadata.
 #'
-#' @param path Character. A folder, scanned recursively, or a vector of file
-#'   paths. Only `.geojson`, `.gpkg`, `.shp` and `.parquet` files are
-#'   checked; other files are ignored.
+#' @param path Character. Folders, scanned recursively, and/or file paths.
+#'   Only `.geojson`, `.gpkg`, `.shp` and `.parquet` files are checked;
+#'   other files, including zipped ones, are ignored.
 #' @param epsg A single whole number with the EPSG code the metadata states,
-#'   such as `4326`.
+#'   such as `4326`. It must be a code that [sf::st_crs()] knows.
 #' @param description Optional character scalar with the metadata
-#'   description. Every `EPSG:<code>` mention in it (case-insensitive) must
-#'   match `epsg`. This check runs before any file is read.
+#'   description. Every EPSG code mentioned in it, written as `EPSG:4326`,
+#'   `EPSG 4326`, `EPSG::4326`, `EPSG-4326` or `EPSG=4326`
+#'   (case-insensitive), must match `epsg`. This check runs before any file
+#'   is read.
 #'
 #' @details
 #' * GeoJSON, GeoPackage and Shapefile CRS come from [sf::st_layers()], so
-#'   only the layer headers are read. Every layer of a GeoPackage is checked.
-#' * GeoParquet is read with [sfarrow::st_read_parquet()]. A GeoParquet
-#'   without a `crs` entry in its `geo` metadata is reported as having no
-#'   CRS.
+#'   only the layer headers are read. Every spatial layer of a GeoPackage is
+#'   checked; attribute-only tables are skipped.
+#' * GeoParquet CRS comes from the `geo` entry of the Parquet schema
+#'   metadata, using the primary geometry column. Following the GeoParquet
+#'   specification, a column without a `crs` entry is in OGC:CRS84 and a
+#'   `null` `crs` means no CRS. A Parquet file without `geo` metadata is a
+#'   plain table and is skipped.
 #' * A file matches when its CRS is equivalent to `sf::st_crs(epsg)`
 #'   (compared with `==`), so a Shapefile whose `.prj` describes EPSG:31983
-#'   without naming the code still matches `epsg = 31983`.
+#'   without naming the code still matches `epsg = 31983`. The comparison
+#'   ignores axis order, so OGC:CRS84 matches EPSG:4326.
 #' * A file without a CRS never matches.
 #'
-#' @return Invisibly, a tibble with one row per file layer and the columns
-#'   `file` (path relative to `path` when `path` is a folder), `layer`,
-#'   `crs` (such as `"EPSG:4326"`) and `match`. The function aborts instead
-#'   of returning when any layer does not match.
+#' @return Invisibly, a tibble with one row per spatial layer and the
+#'   columns `file` (path relative to `path` when `path` is a single folder),
+#'   `layer`, `crs` (such as `"EPSG:4326"`) and `match`. The function aborts
+#'   instead of returning when any layer does not match.
 #'
 #' @examples
 #' \dontrun{
@@ -46,11 +52,15 @@
 check_spatial_crs <- function(path, epsg, description = NULL) {
   is_whole <- is.numeric(epsg) &&
     length(epsg) == 1 &&
-    !is.na(epsg) &&
+    is.finite(epsg) &&
     epsg > 0 &&
     epsg == round(epsg)
   if (!is_whole) {
     cli::cli_abort("{.arg epsg} must be a single whole number, such as 4326.")
+  }
+  target <- suppressWarnings(sf::st_crs(epsg))
+  if (is.na(target)) {
+    cli::cli_abort("{.arg epsg} {epsg} is not an EPSG code that sf knows.")
   }
   epsg <- as.integer(epsg)
 
@@ -59,13 +69,11 @@ check_spatial_crs <- function(path, epsg, description = NULL) {
   }
 
   files <- list_spatial_files(path)
-  target <- sf::st_crs(epsg)
-
   rows <- lapply(seq_along(files$file), function(i) {
     crs_list <- read_file_crs(files$full_path[i])
     return(tibble::tibble(
-      file = files$file[i],
-      layer = names(crs_list),
+      file = rep(files$file[i], length(crs_list)),
+      layer = names(crs_list) %||% character(),
       crs = vapply(crs_list, format_crs, character(1), USE.NAMES = FALSE),
       match = vapply(
         crs_list,
@@ -76,18 +84,23 @@ check_spatial_crs <- function(path, epsg, description = NULL) {
     ))
   })
   out <- dplyr::bind_rows(rows)
+  if (nrow(out) == 0) {
+    cli::cli_abort("No spatial layers found in {.file {path}}.")
+  }
 
   if (!all(out$match)) {
     bad <- out[!out$match, ]
     lines <- sprintf("%s [%s]: %s", bad$file, bad$layer, bad$crs)
+    lines <- gsub("([{}])", "\\1\\1", lines)
     cli::cli_abort(c(
       "{nrow(bad)} layer{?s} {?is/are} not in EPSG:{epsg}:",
       rlang::set_names(lines, "x")
     ))
   }
 
+  n_files <- length(unique(out$file))
   cli::cli_inform(
-    "Checked {length(files$file)} spatial file{?s}: all in EPSG:{epsg}."
+    "Checked {n_files} spatial file{?s}: all in EPSG:{epsg}."
   )
   return(invisible(out))
 }
@@ -102,12 +115,12 @@ check_description_epsg <- function(
   epsg,
   call = rlang::caller_env()
 ) {
-  if (!is.character(description) || length(description) != 1) {
+  if (!rlang::is_string(description)) {
     cli::cli_abort("{.arg description} must be a single string.", call = call)
   }
-  pattern <- stringr::regex("EPSG:\\s*(\\d+)", ignore_case = TRUE)
-  codes <- as.integer(stringr::str_match_all(description, pattern)[[1]][, 2])
-  bad <- unique(codes[codes != epsg])
+  pattern <- stringr::regex("EPSG[\\s:=-]*(\\d+)", ignore_case = TRUE)
+  codes <- stringr::str_match_all(description, pattern)[[1]][, 2]
+  bad <- unique(codes[codes != as.character(epsg)])
   if (length(bad) > 0) {
     cli::cli_abort(
       "{.arg description} states EPSG:{bad}, but {.arg epsg} is {epsg}.",
@@ -118,6 +131,8 @@ check_description_epsg <- function(
 }
 
 #' List the spatial files under `path`
+#'
+#' Folders in `path` are scanned recursively; files are kept as given.
 #'
 #' @return A list with `file` (label shown to the user) and `full_path`.
 #' @keywords internal
@@ -137,13 +152,15 @@ list_spatial_files <- function(path, call = rlang::caller_env()) {
     )
   }
 
-  is_folder <- length(path) == 1 && dir.exists(path)
-  if (is_folder) {
+  full_path <- unique(unlist(lapply(path, function(p) {
+    if (!dir.exists(p)) {
+      return(p)
+    }
+    return(file.path(p, list.files(p, recursive = TRUE)))
+  })))
+  file <- full_path
+  if (length(path) == 1 && dir.exists(path)) {
     file <- list.files(path, recursive = TRUE)
-    full_path <- file.path(path, file)
-  } else {
-    file <- path
-    full_path <- path
   }
 
   keep <- grepl("\\.(geojson|gpkg|shp|parquet)$", file, ignore.case = TRUE)
@@ -153,20 +170,96 @@ list_spatial_files <- function(path, call = rlang::caller_env()) {
   return(list(file = file[keep], full_path = full_path[keep]))
 }
 
-#' Read the CRS of each layer in a spatial file
+#' Read the CRS of each spatial layer in a file
 #'
-#' @return A named list of `crs` objects, one per layer.
+#' @return A named list of `crs` objects, one per spatial layer. Empty when
+#'   the file has no spatial layer.
 #' @keywords internal
 #' @noRd
-read_file_crs <- function(path) {
-  if (grepl("\\.parquet$", path, ignore.case = TRUE)) {
-    # ponytail: loads the whole file; parse the `geo` schema metadata if
-    # GeoParquet files grow large enough for this to matter.
-    crs <- sf::st_crs(sfarrow::st_read_parquet(path))
-    return(rlang::set_names(list(crs), sub("\\.[^.]+$", "", basename(path))))
+read_file_crs <- function(path, call = rlang::caller_env()) {
+  read <- if (grepl("\\.parquet$", path, ignore.case = TRUE)) {
+    read_parquet_crs
+  } else {
+    read_layers_crs
   }
+  crs_list <- tryCatch(read(path), error = function(e) {
+    cli::cli_abort("Could not read {.file {path}}.", parent = e, call = call)
+  })
+  return(crs_list)
+}
+
+#' Read the CRS of each spatial layer with GDAL
+#' @keywords internal
+#' @noRd
+read_layers_crs <- function(path) {
   layers <- sf::st_layers(path)
-  return(rlang::set_names(layers$crs, layers$name))
+  spatial <- !is.na(unlist(layers$geomtype))
+  return(rlang::set_names(layers$crs[spatial], layers$name[spatial]))
+}
+
+#' Read the CRS of a GeoParquet file from its `geo` schema metadata
+#'
+#' @return A named list with one `crs`, or an empty list for a Parquet file
+#'   without `geo` metadata.
+#' @keywords internal
+#' @noRd
+read_parquet_crs <- function(path) {
+  geo <- arrow::open_dataset(path)$schema$metadata$geo
+  if (is.null(geo)) {
+    return(list())
+  }
+  members <- json_members(geo)
+  columns <- json_members(members[["columns"]])
+  column <- json_members(columns[[json_string(members[["primary_column"]])]])
+  crs_json <- column[["crs"]]
+  crs <- if (is.null(crs_json)) {
+    sf::st_crs("OGC:CRS84")
+  } else if (crs_json == "null") {
+    sf::st_crs(NA)
+  } else if (startsWith(crs_json, '"')) {
+    sf::st_crs(json_string(crs_json))
+  } else {
+    sf::st_crs(crs_json)
+  }
+  layer <- sub("\\.[^.]+$", "", basename(path))
+  return(rlang::set_names(list(crs), layer))
+}
+
+#' Split a JSON object into its top-level members
+#'
+#' @param json A JSON object as a string. Assumed valid JSON.
+#' @return A named list of raw JSON values (strings), named by the decoded
+#'   keys.
+#' @keywords internal
+#' @noRd
+json_members <- function(json) {
+  str <- '"(?:[^"\\\\]|\\\\.)*+"'
+  value <- paste0(
+    "(?<v>[{\\[](?:[^{}\\[\\]\"]++|",
+    str,
+    "|(?&v))*+[}\\]]|",
+    str,
+    "|[^,{}\\[\\]\"\\s]++)"
+  )
+  member <- paste0("(", str, ")\\s*+:\\s*+", value)
+  inner <- sub("^\\s*\\{(.*)\\}\\s*$", "\\1", json)
+  found <- regmatches(inner, gregexpr(member, inner, perl = TRUE))[[1]]
+  keys <- regmatches(found, regexpr(str, found, perl = TRUE))
+  values <- substring(found, nchar(keys) + 1)
+  values <- sub("^\\s*:\\s*", "", values)
+  keys <- vapply(keys, json_string, character(1))
+  return(rlang::set_names(as.list(values), keys))
+}
+
+#' Decode a raw JSON string value
+#' @keywords internal
+#' @noRd
+json_string <- function(json) {
+  decoded <- arrow::read_json_arrow(
+    I(paste0('{"x":', json, "}")),
+    schema = arrow::schema(x = arrow::utf8())
+  )
+  return(decoded$x)
 }
 
 #' Format a CRS as `"EPSG:<code>"`, its name, or `"none"`
@@ -179,5 +272,5 @@ format_crs <- function(crs) {
   if (!is.na(crs$epsg)) {
     return(paste0("EPSG:", crs$epsg))
   }
-  return(crs$input)
+  return(crs$Name)
 }

@@ -7,22 +7,24 @@
 check_spatial_crs(path, epsg, description = NULL)
 }
 \arguments{
-\item{path}{Character. A folder, scanned recursively, or a vector of file
-paths. Only \code{.geojson}, \code{.gpkg}, \code{.shp} and \code{.parquet} files are
-checked; other files are ignored.}
+\item{path}{Character. Folders, scanned recursively, and/or file paths.
+Only \code{.geojson}, \code{.gpkg}, \code{.shp} and \code{.parquet} files are checked;
+other files, including zipped ones, are ignored.}
 
 \item{epsg}{A single whole number with the EPSG code the metadata states,
-such as \code{4326}.}
+such as \code{4326}. It must be a code that \code{\link[sf:st_crs]{sf::st_crs()}} knows.}
 
 \item{description}{Optional character scalar with the metadata
-description. Every \verb{EPSG:<code>} mention in it (case-insensitive) must
-match \code{epsg}. This check runs before any file is read.}
+description. Every EPSG code mentioned in it, written as \code{EPSG:4326},
+\verb{EPSG 4326}, \verb{EPSG::4326}, \code{EPSG-4326} or \code{EPSG=4326}
+(case-insensitive), must match \code{epsg}. This check runs before any file
+is read.}
 }
 \value{
-Invisibly, a tibble with one row per file layer and the columns
-\code{file} (path relative to \code{path} when \code{path} is a folder), \code{layer},
-\code{crs} (such as \code{"EPSG:4326"}) and \code{match}. The function aborts instead
-of returning when any layer does not match.
+Invisibly, a tibble with one row per spatial layer and the
+columns \code{file} (path relative to \code{path} when \code{path} is a single folder),
+\code{layer}, \code{crs} (such as \code{"EPSG:4326"}) and \code{match}. The function aborts
+instead of returning when any layer does not match.
 }
 \description{
 Reads the coordinate reference system (CRS) of every spatial file in a
@@ -32,13 +34,17 @@ EPSG code stated in the dataset metadata.
 \details{
 \itemize{
 \item GeoJSON, GeoPackage and Shapefile CRS come from \code{\link[sf:st_layers]{sf::st_layers()}}, so
-only the layer headers are read. Every layer of a GeoPackage is checked.
-\item GeoParquet is read with \code{\link[sfarrow:st_read_parquet]{sfarrow::st_read_parquet()}}. A GeoParquet
-without a \code{crs} entry in its \code{geo} metadata is reported as having no
-CRS.
+only the layer headers are read. Every spatial layer of a GeoPackage is
+checked; attribute-only tables are skipped.
+\item GeoParquet CRS comes from the \code{geo} entry of the Parquet schema
+metadata, using the primary geometry column. Following the GeoParquet
+specification, a column without a \code{crs} entry is in OGC:CRS84 and a
+\code{null} \code{crs} means no CRS. A Parquet file without \code{geo} metadata is a
+plain table and is skipped.
 \item A file matches when its CRS is equivalent to \code{sf::st_crs(epsg)}
 (compared with \code{==}), so a Shapefile whose \code{.prj} describes EPSG:31983
-without naming the code still matches \code{epsg = 31983}.
+without naming the code still matches \code{epsg = 31983}. The comparison
+ignores axis order, so OGC:CRS84 matches EPSG:4326.
 \item A file without a CRS never matches.
 }
 }

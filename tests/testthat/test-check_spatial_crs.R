@@ -126,3 +126,166 @@ test_that("check_spatial_crs() validates epsg", {
   expect_error(check_spatial_crs(dir, 4326.5), "epsg")
   expect_error(check_spatial_crs(dir, NA_real_), "epsg")
 })
+
+# Review fixes ----
+
+local_geoparquet <- function(path, crs_member) {
+  src <- withr::local_tempfile(fileext = ".parquet")
+  suppressWarnings(sfarrow::st_write_parquet(local_points_sf(), src))
+  tab <- arrow::read_parquet(src, as_data_frame = FALSE)
+  tab$metadata$geo <- paste0(
+    '{"version":"1.0.0","primary_column":"geometry","columns":{',
+    '"geometry":{"encoding":"WKB","geometry_types":["Point"]',
+    crs_member,
+    "}}}"
+  )
+  arrow::write_parquet(tab, path)
+  return(invisible(path))
+}
+
+test_that("check_spatial_crs() skips a plain tabular parquet", {
+  dir <- local_spatial_dir()
+  arrow::write_parquet(data.frame(a = 1:2), file.path(dir, "tabela.parquet"))
+
+  expect_message(out <- check_spatial_crs(dir, 4326), "2 spatial files")
+  expect_false("tabela.parquet" %in% out$file)
+})
+
+test_that("check_spatial_crs() reads GeoParquet crs variants", {
+  dir <- withr::local_tempdir()
+  projjson <- sf::st_crs(31983)$ProjJson
+  local_geoparquet(
+    file.path(dir, "projjson.parquet"),
+    paste0(',"crs":', projjson)
+  )
+  local_geoparquet(file.path(dir, "absent.parquet"), "")
+  local_geoparquet(file.path(dir, "null.parquet"), ',"crs":null')
+
+  expect_message(
+    out <- check_spatial_crs(file.path(dir, "projjson.parquet"), 31983),
+    "1 spatial file"
+  )
+  expect_equal(out$crs, "EPSG:31983")
+  expect_message(check_spatial_crs(file.path(dir, "absent.parquet"), 4326))
+  expect_error(
+    check_spatial_crs(file.path(dir, "null.parquet"), 4326),
+    "null.parquet.*none"
+  )
+})
+
+test_that("check_spatial_crs() uses the primary geometry column's crs", {
+  path <- withr::local_tempfile(fileext = ".parquet")
+  src <- withr::local_tempfile(fileext = ".parquet")
+  suppressWarnings(sfarrow::st_write_parquet(local_points_sf(), src))
+  tab <- arrow::read_parquet(src, as_data_frame = FALSE)
+  tab$metadata$geo <- paste0(
+    '{"primary_column":"geometry","columns":{',
+    '"outra":{"encoding":"WKB","crs":null},',
+    '"geometry":{"encoding":"WKB","crs":"EPSG:31983"}}}'
+  )
+  arrow::write_parquet(tab, path)
+
+  expect_message(out <- check_spatial_crs(path, 31983))
+  expect_equal(out$crs, "EPSG:31983")
+})
+
+test_that("check_spatial_crs() skips attribute-only GeoPackage layers", {
+  dir <- withr::local_tempdir()
+  gpkg <- file.path(dir, "camadas.gpkg")
+  sf::st_write(local_points_sf(), gpkg, layer = "pontos", quiet = TRUE)
+  sf::st_write(data.frame(x = 1), gpkg, layer = "atributos", quiet = TRUE)
+
+  expect_message(out <- check_spatial_crs(gpkg, 4326), "1 spatial file")
+  expect_equal(out$layer, "pontos")
+})
+
+test_that("check_spatial_crs() reports names containing braces", {
+  dir <- withr::local_tempdir()
+  sf::st_write(
+    sf::st_transform(local_points_sf(), 31983),
+    file.path(dir, "pontos{1}.geojson"),
+    quiet = TRUE
+  )
+
+  expect_error(
+    check_spatial_crs(dir, 4326),
+    "pontos\\{1\\}",
+    class = "rlang_error"
+  )
+})
+
+test_that("check_spatial_crs() reads EPSG codes in several description styles", {
+  dir <- local_spatial_dir()
+
+  for (desc in c("EPSG 31983", "EPSG::31983", "EPSG-31983", "epsg=31983")) {
+    expect_error(check_spatial_crs(dir, 4326, description = desc), "31983")
+  }
+  expect_error(check_spatial_crs(dir, 4326, description = NA), "description")
+  expect_no_warning(
+    expect_error(
+      check_spatial_crs(dir, 4326, description = "EPSG:99999999999"),
+      "99999999999"
+    )
+  )
+})
+
+test_that("check_spatial_crs() rejects epsg codes it cannot use", {
+  dir <- local_spatial_dir()
+
+  expect_error(check_spatial_crs(dir, Inf), "epsg")
+  expect_error(check_spatial_crs(dir, 999999), "999999")
+})
+
+test_that("check_spatial_crs() expands folders inside a path vector", {
+  dir <- local_spatial_dir()
+  other <- withr::local_tempdir()
+  sf::st_write(
+    local_points_sf(),
+    file.path(other, "extra.geojson"),
+    quiet = TRUE
+  )
+  extra <- file.path(other, "extra.geojson")
+
+  expect_message(
+    out <- check_spatial_crs(c(dir, extra, extra), 4326),
+    "3 spatial files"
+  )
+  expect_equal(nrow(out), 3)
+})
+
+test_that("check_spatial_crs() names a file it cannot open", {
+  dir <- withr::local_tempdir()
+  writeLines("lixo", file.path(dir, "quebrado.gpkg"))
+
+  expect_error(check_spatial_crs(dir, 4326), "quebrado.gpkg")
+})
+
+test_that("check_spatial_crs() handles Shapefile .prj edge cases", {
+  dir <- withr::local_tempdir()
+  utm <- sf::st_transform(local_points_sf(), 31983)
+  sf::st_write(utm, file.path(dir, "sem_prj.shp"), quiet = TRUE)
+  file.remove(file.path(dir, "sem_prj.prj"))
+
+  expect_error(check_spatial_crs(dir, 31983), "sem_prj.shp.*none")
+
+  file.remove(list.files(dir, full.names = TRUE))
+  sf::st_write(utm, file.path(dir, "sem_id.shp"), quiet = TRUE)
+  prj <- file.path(dir, "sem_id.prj")
+  wkt <- readLines(prj, warn = FALSE)
+  writeLines(gsub("SIRGAS_2000_UTM_Zone_23S", "Minha_Projecao", wkt), prj)
+
+  expect_message(out <- check_spatial_crs(dir, 31983), "1 spatial file")
+  expect_equal(out$crs, "Minha_Projecao")
+})
+
+test_that("check_spatial_crs() accepts upper-case extensions", {
+  dir <- withr::local_tempdir()
+  sf::st_write(
+    local_points_sf(),
+    file.path(dir, "PONTOS.GEOJSON"),
+    quiet = TRUE
+  )
+
+  expect_message(out <- check_spatial_crs(dir, 4326), "1 spatial file")
+  expect_equal(out$file, "PONTOS.GEOJSON")
+})
