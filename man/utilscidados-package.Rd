@@ -33,6 +33,8 @@ Dataverse metadata workbook
 \item \code{\link[=create_metadata_sheet]{create_metadata_sheet()}} - clone a template sheet for a new dataset
 \item \code{\link[=validate_metadata]{validate_metadata()}} - check a metadata sheet for missing fields or
 placeholder markers
+\item \code{\link[=check_spatial_crs]{check_spatial_crs()}} - check that shipped spatial files use the EPSG
+code stated in the metadata
 }
 
 Pass \code{extension = "dataverse"} to the exporters to select the
