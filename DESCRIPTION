@@ -23,6 +23,7 @@ Imports:
     cli,
     data.table,
     dplyr,
+    jsonlite,
     openxlsx,
     rlang,
     sf,

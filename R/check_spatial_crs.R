@@ -208,58 +208,23 @@ read_parquet_crs <- function(path) {
   if (is.null(geo)) {
     return(list())
   }
-  members <- json_members(geo)
-  columns <- json_members(members[["columns"]])
-  column <- json_members(columns[[json_string(members[["primary_column"]])]])
-  crs_json <- column[["crs"]]
-  crs <- if (is.null(crs_json)) {
+  geo <- jsonlite::fromJSON(geo, simplifyVector = FALSE)
+  column <- geo$columns[[geo$primary_column]]
+  crs <- if (!"crs" %in% names(column)) {
     sf::st_crs("OGC:CRS84")
-  } else if (crs_json == "null") {
+  } else if (is.null(column$crs)) {
     sf::st_crs(NA)
-  } else if (startsWith(crs_json, '"')) {
-    sf::st_crs(json_string(crs_json))
+  } else if (is.character(column$crs)) {
+    sf::st_crs(column$crs)
   } else {
-    sf::st_crs(crs_json)
+    sf::st_crs(as.character(jsonlite::toJSON(
+      column$crs,
+      auto_unbox = TRUE,
+      digits = NA
+    )))
   }
   layer <- sub("\\.[^.]+$", "", basename(path))
   return(rlang::set_names(list(crs), layer))
-}
-
-#' Split a JSON object into its top-level members
-#'
-#' @param json A JSON object as a string. Assumed valid JSON.
-#' @return A named list of raw JSON values (strings), named by the decoded
-#'   keys.
-#' @keywords internal
-#' @noRd
-json_members <- function(json) {
-  str <- '"(?:[^"\\\\]|\\\\.)*+"'
-  value <- paste0(
-    "(?<v>[{\\[](?:[^{}\\[\\]\"]++|",
-    str,
-    "|(?&v))*+[}\\]]|",
-    str,
-    "|[^,{}\\[\\]\"\\s]++)"
-  )
-  member <- paste0("(", str, ")\\s*+:\\s*+", value)
-  inner <- sub("^\\s*\\{(.*)\\}\\s*$", "\\1", json)
-  found <- regmatches(inner, gregexpr(member, inner, perl = TRUE))[[1]]
-  keys <- regmatches(found, regexpr(str, found, perl = TRUE))
-  values <- substring(found, nchar(keys) + 1)
-  values <- sub("^\\s*:\\s*", "", values)
-  keys <- vapply(keys, json_string, character(1))
-  return(rlang::set_names(as.list(values), keys))
-}
-
-#' Decode a raw JSON string value
-#' @keywords internal
-#' @noRd
-json_string <- function(json) {
-  decoded <- arrow::read_json_arrow(
-    I(paste0('{"x":', json, "}")),
-    schema = arrow::schema(x = arrow::utf8())
-  )
-  return(decoded$x)
 }
 
 #' Format a CRS as `"EPSG:<code>"`, its name, or `"none"`
