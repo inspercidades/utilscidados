@@ -477,3 +477,88 @@ test_that("validate_metadata warns on placeholders", {
   openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
   expect_warning(validate_metadata(tmp, "Metadados"))
 })
+
+write_sheets <- function(path, sheets) {
+  wb <- openxlsx::createWorkbook()
+  for (i in seq_along(sheets)) {
+    sheet <- sheets[i]
+    openxlsx::addWorksheet(wb, sheet)
+    openxlsx::writeData(
+      wb,
+      i,
+      data.frame(V1 = "", V2 = "Título", V3 = paste("Title", sheet)),
+      colNames = FALSE
+    )
+  }
+  openxlsx::saveWorkbook(wb, path, overwrite = TRUE)
+}
+
+test_that("read_metadata requires sheet_name for multi-sheet workbooks", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  write_sheets(tmp, c("Conjuntos", "1-bilhetagem"))
+
+  expect_error(read_metadata(tmp), "sheet_name")
+  expect_error(read_metadata(tmp), "Conjuntos")
+  expect_error(read_metadata(tmp), "1-bilhetagem")
+})
+
+test_that("read_metadata reads a single-sheet workbook without sheet_name", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  write_sheets(tmp, "Metadados")
+
+  result <- read_metadata(tmp, fields = "title")
+  expect_equal(result$title, "Title Metadados")
+})
+
+test_that("read_metadata rejects an unknown sheet_name", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  write_sheets(tmp, c("Conjuntos", "1-bilhetagem"))
+
+  expect_error(read_metadata(tmp, "bogus"), "bogus")
+  expect_error(read_metadata(tmp, "bogus"), "Conjuntos")
+  expect_error(read_metadata(tmp, "bogus"), "1-bilhetagem")
+})
+
+test_that("read_metadata accepts a valid sheet index", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  write_sheets(tmp, c("Conjuntos", "1-bilhetagem"))
+
+  result <- read_metadata(tmp, 2, fields = "title")
+  expect_equal(result$title, "Title 1-bilhetagem")
+})
+
+test_that("read_metadata rejects an out-of-range sheet index", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  write_sheets(tmp, c("Conjuntos", "1-bilhetagem"))
+
+  expect_error(read_metadata(tmp, 5), "Available sheets")
+})
+
+test_that("read_metadata rejects a sheet_name that is not a single value", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  write_sheets(tmp, c("Conjuntos", "1-bilhetagem"))
+
+  expect_error(
+    read_metadata(tmp, c("Conjuntos", "x")),
+    "single sheet name or index"
+  )
+  expect_error(read_metadata(tmp, character(0)), "single sheet name or index")
+  expect_error(read_metadata(tmp, NA), "single sheet name or index")
+  expect_error(read_metadata(tmp, NULL), "single sheet name or index")
+})
+
+test_that("read_metadata reads a single sheet whose name has entity text", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  write_sheets(tmp, "Sales &amp; Costs")
+
+  result <- read_metadata(tmp, fields = "title")
+  expect_equal(result$title, "Title Sales &amp; Costs")
+})
+
+test_that("read_metadata lists every sheet in large workbooks", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  write_sheets(tmp, sprintf("sheet-%02d", 1:25))
+
+  expect_error(read_metadata(tmp), "sheet-21")
+  expect_error(read_metadata(tmp, "bogus"), "sheet-21")
+})

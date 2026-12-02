@@ -9,7 +9,8 @@ read_metadata(file_path, sheet_name, fields = NULL)
 \arguments{
 \item{file_path}{Path to the \code{.xlsx} workbook.}
 
-\item{sheet_name}{Sheet name within the workbook.}
+\item{sheet_name}{Sheet name or index within the workbook. May be
+omitted only when the workbook has a single sheet.}
 
 \item{fields}{Optional character vector of field keys (see
 \code{field_map}). When \code{NULL} (default), all fields are
