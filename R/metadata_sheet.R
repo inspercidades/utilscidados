@@ -147,8 +147,8 @@ update_metadata_workbook <- function(wb, sheet_name, updates) {
 #' metadata sheet, optionally filtered to a subset of fields.
 #'
 #' @param file_path Path to the \code{.xlsx} workbook.
-#' @param sheet_name Sheet name within the workbook. May be omitted only
-#'   when the workbook has a single sheet.
+#' @param sheet_name Sheet name or index within the workbook. May be
+#'   omitted only when the workbook has a single sheet.
 #' @param fields Optional character vector of field keys (see
 #'   \code{field_map}). When \code{NULL} (default), all fields are
 #'   returned.
@@ -178,7 +178,21 @@ read_metadata <- function(file_path, sheet_name, fields = NULL) {
     sheet_name <- sheets[1]
   }
 
-  if (is.character(sheet_name) && !sheet_name %in% sheets) {
+  if (
+    !rlang::is_string(sheet_name) && !rlang::is_scalar_integerish(sheet_name)
+  ) {
+    cli::cli_abort(
+      "{.arg sheet_name} must be a single sheet name or index, not {.obj_type_friendly {sheet_name}}."
+    )
+  }
+
+  is_unknown <- if (is.character(sheet_name)) {
+    !sheet_name %in% sheets
+  } else {
+    is.na(sheet_name) || !sheet_name %in% seq_along(sheets)
+  }
+
+  if (is_unknown) {
     cli::cli_abort(
       c(
         "Sheet {.val {sheet_name}} not found in {.file {file_path}}.",

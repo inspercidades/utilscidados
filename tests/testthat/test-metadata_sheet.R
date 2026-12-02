@@ -517,3 +517,31 @@ test_that("read_metadata rejects an unknown sheet_name", {
   expect_error(read_metadata(tmp, "bogus"), "Conjuntos")
   expect_error(read_metadata(tmp, "bogus"), "1-bilhetagem")
 })
+
+test_that("read_metadata accepts a valid sheet index", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  write_sheets(tmp, c("Conjuntos", "1-bilhetagem"))
+
+  result <- read_metadata(tmp, 2, fields = "title")
+  expect_equal(result$title, "Title 1-bilhetagem")
+})
+
+test_that("read_metadata rejects an out-of-range sheet index", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  write_sheets(tmp, c("Conjuntos", "1-bilhetagem"))
+
+  expect_error(read_metadata(tmp, 5), "Available sheets")
+})
+
+test_that("read_metadata rejects a sheet_name that is not a single value", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  write_sheets(tmp, c("Conjuntos", "1-bilhetagem"))
+
+  expect_error(
+    read_metadata(tmp, c("Conjuntos", "x")),
+    "single sheet name or index"
+  )
+  expect_error(read_metadata(tmp, character(0)), "single sheet name or index")
+  expect_error(read_metadata(tmp, NA), "single sheet name or index")
+  expect_error(read_metadata(tmp, NULL), "single sheet name or index")
+})
