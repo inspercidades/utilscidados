@@ -22,6 +22,8 @@
 #' * [create_metadata_sheet()] - clone a template sheet for a new dataset
 #' * [validate_metadata()] - check a metadata sheet for missing fields or
 #'   placeholder markers
+#' * [check_spatial_crs()] - check that shipped spatial files use the EPSG
+#'   code stated in the metadata
 #'
 #' Pass `extension = "dataverse"` to the exporters to select the
 #' Dataverse-compliant subset of formats.

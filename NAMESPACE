@@ -2,6 +2,7 @@
 
 export(build_data_dictionary)
 export(build_file_index)
+export(check_spatial_crs)
 export(create_metadata_sheet)
 export(export_shapefile)
 export(export_table)
