@@ -385,3 +385,13 @@ test_that("build_data_dictionary() labels a custom CRS with a blank name", {
   doc <- build_data_dictionary(dat)
   expect_equal(doc[["Valores"]][3], "POINT · CRS personalizado")
 })
+
+test_that("build_data_dictionary() documents a geometry-only sf", {
+  dat <- make_sf_fixture()[, attr(make_sf_fixture(), "sf_column")]
+
+  doc <- build_data_dictionary(dat, short_names = TRUE)
+  expect_equal(doc[["Nome da Coluna"]], "geometry")
+  expect_equal(doc[["Nome no Shapefile"]], "-")
+  expect_equal(doc[["Valores"]], "POINT · EPSG:4326")
+  expect_equal(doc[["Percentual de Preenchimento"]], 100)
+})

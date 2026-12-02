@@ -102,7 +102,7 @@ build_data_dictionary <- function(
   doc <- tibble::tibble(
     col_names = col_names,
     tipo_coluna = coltypes,
-    valores = unlist(unique_values, use.names = FALSE)
+    valores = as.character(unlist(unique_values, use.names = FALSE))
   )
 
   if (short_names) {
@@ -343,6 +343,13 @@ format_coltype <- function(x) {
 #' @keywords internal
 #' @noRd
 get_missing_values <- function(dat) {
+  if (ncol(dat) == 0) {
+    return(tibble::tibble(
+      col_names = character(0),
+      missing_percent = numeric(0),
+      non_na_percent = numeric(0)
+    ))
+  }
   return(
     dat |>
       dplyr::summarise(dplyr::across(
