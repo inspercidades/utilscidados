@@ -289,3 +289,56 @@ test_that("check_spatial_crs() accepts upper-case extensions", {
   expect_message(out <- check_spatial_crs(dir, 4326), "1 spatial file")
   expect_equal(out$file, "PONTOS.GEOJSON")
 })
+
+test_that("check_spatial_crs() reads geo metadata stored only in the footer", {
+  # Written by pyarrow: `geo` added to the footer after an ARROW:schema
+  # without it, so the Arrow schema metadata does not carry `geo`.
+  path <- test_path("fixtures", "geo_footer_only.parquet")
+
+  expect_error(check_spatial_crs(path, 4326), "geo_footer_only.*31983")
+  expect_message(out <- check_spatial_crs(path, 31983), "1 spatial file")
+  expect_equal(out$crs, "EPSG:31983")
+})
+
+test_that("check_spatial_crs() aborts when the primary column has no entry", {
+  path <- withr::local_tempfile(fileext = ".parquet")
+  src <- withr::local_tempfile(fileext = ".parquet")
+  suppressWarnings(sfarrow::st_write_parquet(local_points_sf(), src))
+  tab <- arrow::read_parquet(src, as_data_frame = FALSE)
+  tab$metadata$geo <- paste0(
+    '{"primary_column":"geom","columns":{',
+    '"geometry":{"encoding":"WKB","crs":"EPSG:31983"}}}'
+  )
+  arrow::write_parquet(tab, path)
+
+  expect_error(check_spatial_crs(path, 4326), basename(path))
+  expect_error(check_spatial_crs(path, 4326), "geom")
+})
+
+test_that("check_spatial_crs() matches CRS84 to 4326 whatever the axis order", {
+  path <- withr::local_tempfile(fileext = ".parquet")
+  local_geoparquet(path, "")
+  old <- sf::st_axis_order(TRUE)
+  withr::defer(sf::st_axis_order(old))
+
+  expect_message(check_spatial_crs(path, 4326), "1 spatial file")
+  expect_true(sf::st_axis_order())
+})
+
+test_that("check_spatial_crs() rejects epsg outside the integer range", {
+  dir <- local_spatial_dir()
+
+  expect_error(check_spatial_crs(dir, 2^32 + 4326), "epsg")
+})
+
+test_that("check_spatial_crs() lists a file once when given twice", {
+  dir <- local_spatial_dir()
+  again <- file.path(dir, ".", "pontos.geojson")
+
+  expect_message(
+    out <- check_spatial_crs(c(dir, again), 4326),
+    "2 spatial files"
+  )
+  expect_equal(nrow(out), 2)
+  expect_false(again %in% out$file)
+})

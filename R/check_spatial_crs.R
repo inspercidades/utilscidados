@@ -21,7 +21,7 @@
 #' * GeoJSON, GeoPackage and Shapefile CRS come from [sf::st_layers()], so
 #'   only the layer headers are read. Every spatial layer of a GeoPackage is
 #'   checked; attribute-only tables are skipped.
-#' * GeoParquet CRS comes from the `geo` entry of the Parquet schema
+#' * GeoParquet CRS comes from the `geo` entry of the Parquet footer
 #'   metadata, using the primary geometry column. Following the GeoParquet
 #'   specification, a column without a `crs` entry is in OGC:CRS84 and a
 #'   `null` `crs` means no CRS. A Parquet file without `geo` metadata is a
@@ -54,6 +54,7 @@ check_spatial_crs <- function(path, epsg, description = NULL) {
     length(epsg) == 1 &&
     is.finite(epsg) &&
     epsg > 0 &&
+    epsg <= .Machine$integer.max &&
     epsg == round(epsg)
   if (!is_whole) {
     cli::cli_abort("{.arg epsg} must be a single whole number, such as 4326.")
@@ -67,6 +68,10 @@ check_spatial_crs <- function(path, epsg, description = NULL) {
   if (!is.null(description)) {
     check_description_epsg(description, epsg)
   }
+
+  # OGC:CRS84 only equals EPSG:4326 when sf ignores axis order.
+  old_axis_order <- sf::st_axis_order(FALSE)
+  on.exit(sf::st_axis_order(old_axis_order), add = TRUE)
 
   files <- list_spatial_files(path)
   rows <- lapply(seq_along(files$file), function(i) {
@@ -152,16 +157,19 @@ list_spatial_files <- function(path, call = rlang::caller_env()) {
     )
   }
 
-  full_path <- unique(unlist(lapply(path, function(p) {
+  full_path <- unlist(lapply(path, function(p) {
     if (!dir.exists(p)) {
       return(p)
     }
     return(file.path(p, list.files(p, recursive = TRUE)))
-  })))
+  }))
   file <- full_path
   if (length(path) == 1 && dir.exists(path)) {
     file <- list.files(path, recursive = TRUE)
   }
+  first <- !duplicated(normalizePath(full_path))
+  file <- file[first]
+  full_path <- full_path[first]
 
   keep <- grepl("\\.(geojson|gpkg|shp|parquet)$", file, ignore.case = TRUE)
   if (!any(keep)) {
@@ -197,19 +205,31 @@ read_layers_crs <- function(path) {
   return(rlang::set_names(layers$crs[spatial], layers$name[spatial]))
 }
 
-#' Read the CRS of a GeoParquet file from its `geo` schema metadata
+#' Read the CRS of a GeoParquet file from its `geo` metadata
+#'
+#' `geo` is read from the Parquet footer, which some writers update without
+#' updating the stored Arrow schema.
 #'
 #' @return A named list with one `crs`, or an empty list for a Parquet file
 #'   without `geo` metadata.
 #' @keywords internal
 #' @noRd
 read_parquet_crs <- function(path) {
-  geo <- arrow::open_dataset(path)$schema$metadata$geo
+  reader <- arrow::ParquetFileReader$create(path)
+  geo <- reader$ReadTable(integer(0))$metadata$geo
   if (is.null(geo)) {
     return(list())
   }
   geo <- jsonlite::fromJSON(geo, simplifyVector = FALSE)
+  if (!rlang::is_string(geo$primary_column)) {
+    cli::cli_abort("The {.field geo} metadata has no primary column.")
+  }
   column <- geo$columns[[geo$primary_column]]
+  if (is.null(column)) {
+    cli::cli_abort(
+      "The {.field geo} metadata does not describe primary column {.val {geo$primary_column}}."
+    )
+  }
   crs <- if (!"crs" %in% names(column)) {
     sf::st_crs("OGC:CRS84")
   } else if (is.null(column$crs)) {

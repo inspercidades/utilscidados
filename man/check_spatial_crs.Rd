@@ -36,7 +36,7 @@ EPSG code stated in the dataset metadata.
 \item GeoJSON, GeoPackage and Shapefile CRS come from \code{\link[sf:st_layers]{sf::st_layers()}}, so
 only the layer headers are read. Every spatial layer of a GeoPackage is
 checked; attribute-only tables are skipped.
-\item GeoParquet CRS comes from the \code{geo} entry of the Parquet schema
+\item GeoParquet CRS comes from the \code{geo} entry of the Parquet footer
 metadata, using the primary geometry column. Following the GeoParquet
 specification, a column without a \code{crs} entry is in OGC:CRS84 and a
 \code{null} \code{crs} means no CRS. A Parquet file without \code{geo} metadata is a
