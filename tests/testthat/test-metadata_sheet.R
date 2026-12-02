@@ -480,11 +480,12 @@ test_that("validate_metadata warns on placeholders", {
 
 write_sheets <- function(path, sheets) {
   wb <- openxlsx::createWorkbook()
-  for (sheet in sheets) {
+  for (i in seq_along(sheets)) {
+    sheet <- sheets[i]
     openxlsx::addWorksheet(wb, sheet)
     openxlsx::writeData(
       wb,
-      sheet,
+      i,
       data.frame(V1 = "", V2 = "Título", V3 = paste("Title", sheet)),
       colNames = FALSE
     )
@@ -544,4 +545,20 @@ test_that("read_metadata rejects a sheet_name that is not a single value", {
   expect_error(read_metadata(tmp, character(0)), "single sheet name or index")
   expect_error(read_metadata(tmp, NA), "single sheet name or index")
   expect_error(read_metadata(tmp, NULL), "single sheet name or index")
+})
+
+test_that("read_metadata reads a single sheet whose name has entity text", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  write_sheets(tmp, "Sales &amp; Costs")
+
+  result <- read_metadata(tmp, fields = "title")
+  expect_equal(result$title, "Title Sales &amp; Costs")
+})
+
+test_that("read_metadata lists every sheet in large workbooks", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  write_sheets(tmp, sprintf("sheet-%02d", 1:25))
+
+  expect_error(read_metadata(tmp), "sheet-21")
+  expect_error(read_metadata(tmp, "bogus"), "sheet-21")
 })

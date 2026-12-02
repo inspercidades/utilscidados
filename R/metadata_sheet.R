@@ -165,17 +165,18 @@ update_metadata_workbook <- function(wb, sheet_name, updates) {
 #' }
 read_metadata <- function(file_path, sheet_name, fields = NULL) {
   sheets <- openxlsx::getSheetNames(file_path)
+  sheet_list <- cli::cli_vec(sheets, list("vec-trunc" = Inf))
 
   if (missing(sheet_name)) {
     if (length(sheets) > 1) {
       cli::cli_abort(
         c(
           "{.arg sheet_name} is required for workbooks with more than one sheet.",
-          "i" = "Sheets in {.file {file_path}}: {.val {sheets}}."
+          "i" = "Sheets in {.file {file_path}}: {.val {sheet_list}}."
         )
       )
     }
-    sheet_name <- sheets[1]
+    sheet_name <- 1L
   }
 
   if (
@@ -196,7 +197,7 @@ read_metadata <- function(file_path, sheet_name, fields = NULL) {
     cli::cli_abort(
       c(
         "Sheet {.val {sheet_name}} not found in {.file {file_path}}.",
-        "i" = "Available sheets: {.val {sheets}}."
+        "i" = "Available sheets: {.val {sheet_list}}."
       )
     )
   }
