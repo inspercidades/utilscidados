@@ -350,3 +350,38 @@ test_that("build_data_dictionary() describes a zero-row sf without a type", {
   doc <- build_data_dictionary(dat)
   expect_equal(doc[["Valores"]][2], "GEOMETRY \u00b7 EPSG:4326")
 })
+
+test_that("build_data_dictionary() keeps extra description columns in place", {
+  dat <- data.frame(a = 1:2, b = c("x", "y"))
+  descs <- data.frame(
+    col_names = c("a", "b"),
+    description = c("A", "B"),
+    source = c("s1", "s2")
+  )
+
+  doc <- build_data_dictionary(dat, descs)
+  expect_equal(
+    names(doc),
+    c(
+      "Nome da Coluna",
+      "Tipo da Coluna",
+      "Valores",
+      "Descrição",
+      "source",
+      "Percentual de Obs. Ausentes",
+      "Percentual de Preenchimento"
+    )
+  )
+
+  names(descs)[3] <- "valores"
+  expect_no_error(build_data_dictionary(dat, descs))
+})
+
+test_that("build_data_dictionary() labels a custom CRS with a blank name", {
+  dat <- make_sf_fixture()
+  crs <- sf::st_crs('LOCAL_CS["",LOCAL_DATUM["unknown",0],UNIT["metre",1]]')
+  dat <- suppressWarnings(sf::st_set_crs(dat, crs))
+
+  doc <- build_data_dictionary(dat)
+  expect_equal(doc[["Valores"]][3], "POINT · CRS personalizado")
+})

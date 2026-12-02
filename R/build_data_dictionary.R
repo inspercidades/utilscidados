@@ -113,14 +113,17 @@ build_data_dictionary <- function(
     )
   }
 
-  doc <- dplyr::left_join(doc, tbl_na_values, by = "col_names")
-
   if (!is.null(geom_doc)) {
+    geom_row <- geom_doc[c("col_names", "tipo_coluna", "valores")]
     if (short_names) {
-      geom_doc <- tibble::add_column(geom_doc, short_name = "-", .after = 1)
+      geom_row <- tibble::add_column(geom_row, short_name = "-", .after = 1)
     }
-    doc <- dplyr::bind_rows(doc, geom_doc)
+    doc <- dplyr::bind_rows(doc, geom_row)
     doc <- doc[match(all_names, doc$col_names), ]
+    tbl_na_values <- dplyr::bind_rows(
+      tbl_na_values,
+      geom_doc[c("col_names", "missing_percent", "non_na_percent")]
+    )
   }
 
   if (is.null(tbl_description)) {
@@ -131,7 +134,7 @@ build_data_dictionary <- function(
   }
 
   doc <- dplyr::left_join(doc, tbl_description, by = "col_names")
-  doc <- dplyr::relocate(doc, "description", .after = "valores")
+  doc <- dplyr::left_join(doc, tbl_na_values, by = "col_names")
   return(format_documentation(doc))
 }
 
@@ -264,7 +267,7 @@ describe_geometry <- function(x) {
     paste0("EPSG:", crs$epsg)
   } else if (is.na(crs)) {
     "sem CRS"
-  } else if (!is.na(crs$Name) && crs$Name != "unknown") {
+  } else if (!is.na(crs$Name) && !trimws(crs$Name) %in% c("", "unknown")) {
     crs$Name
   } else {
     "CRS personalizado"
