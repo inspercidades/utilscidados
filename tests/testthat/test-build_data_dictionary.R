@@ -202,8 +202,7 @@ test_that("build_data_dictionary() documents the geometry column of sf input", {
   expect_equal(nrow(doc), 3)
   expect_equal(doc[["Nome da Coluna"]], c("id", "nome", "geometry"))
   expect_equal(doc[["Tipo da Coluna"]][3], "Geometria")
-  expect_match(doc[["Valores"]][3], "POINT")
-  expect_match(doc[["Valores"]][3], "EPSG:4326")
+  expect_equal(doc[["Valores"]][3], "POINT \u00b7 EPSG:4326")
   expect_equal(doc[["Percentual de Obs. Ausentes"]][3], 0)
   expect_equal(doc[["Percentual de Preenchimento"]][3], 100)
 })
@@ -326,4 +325,28 @@ test_that("build_data_dictionary() output for data frames is unchanged", {
   names(expected)[5] <- "Descri\u00e7\u00e3o"
 
   expect_equal(build_data_dictionary(dat, short_names = TRUE), expected)
+})
+
+test_that("build_data_dictionary() names a CRS without an EPSG code", {
+  dat <- sf::st_transform(make_sf_fixture(), "ESRI:54009")
+
+  doc <- build_data_dictionary(dat)
+  expect_equal(doc[["Valores"]][3], "POINT \u00b7 World_Mollweide")
+})
+
+test_that("build_data_dictionary() labels a custom CRS", {
+  dat <- sf::st_transform(
+    make_sf_fixture(),
+    "+proj=laea +lat_0=-15 +lon_0=-50 +datum=WGS84 +units=m"
+  )
+
+  doc <- build_data_dictionary(dat)
+  expect_equal(doc[["Valores"]][3], "POINT \u00b7 CRS personalizado")
+})
+
+test_that("build_data_dictionary() describes a zero-row sf without a type", {
+  dat <- sf::st_sf(id = integer(0), geometry = sf::st_sfc(crs = 4326))
+
+  doc <- build_data_dictionary(dat)
+  expect_equal(doc[["Valores"]][2], "GEOMETRY \u00b7 EPSG:4326")
 })

@@ -156,7 +156,8 @@ in published documentation (`Nome da Coluna`, `Tipo da Coluna`,
 `Percentual de Preenchimento`).
 
 `build_data_dictionary()` works on plain data frames and on `sf`
-objects; for `sf`, it drops the geometry before profiling.
+objects. For `sf`, the geometry column gets one row with its geometry
+type and CRS.
 
 When you ship more than one table, build a small index too:
 

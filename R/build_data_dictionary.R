@@ -254,16 +254,20 @@ describe_geometry <- function(x) {
   geom_type <- as.character(sf::st_geometry_type(geom, by_geometry = FALSE))
   if (geom_type == "GEOMETRY") {
     types <- unique(as.character(sf::st_geometry_type(geom)))
-    geom_type <- paste(types, collapse = ", ")
+    if (length(types) > 0) {
+      geom_type <- paste(types, collapse = ", ")
+    }
   }
 
   crs <- sf::st_crs(geom)
   crs_label <- if (!is.na(crs$epsg)) {
     paste0("EPSG:", crs$epsg)
-  } else if (!is.na(crs$Name)) {
+  } else if (is.na(crs)) {
+    "sem CRS"
+  } else if (!is.na(crs$Name) && crs$Name != "unknown") {
     crs$Name
   } else {
-    "sem CRS"
+    "CRS personalizado"
   }
 
   n_obs <- length(geom)
