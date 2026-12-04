@@ -12,9 +12,9 @@ read_metadata(file_path, sheet_name, fields = NULL)
 \item{sheet_name}{Sheet name or index within the workbook. May be
 omitted only when the workbook has a single sheet.}
 
-\item{fields}{Optional character vector of field keys (see
-\code{field_map}). When \code{NULL} (default), all fields are
-returned.}
+\item{fields}{Optional character vector of field keys, such as
+\code{"title"} (see \code{\link{update_metadata}}). When
+\code{NULL} (default), all fields are returned.}
 }
 \value{
 A named list of values. Multi-row fields return character

@@ -19,7 +19,8 @@
 #' * [write_dataset_readme()] - generate a bilingual README.txt skeleton
 #' * [read_metadata()] / [update_metadata()] - read or write values in a
 #'   Dataverse metadata workbook
-#' * [create_metadata_sheet()] - clone a template sheet for a new dataset
+#' * [create_metadata_workbook()] / [create_metadata_sheet()] - create a
+#'   metadata workbook, or add a blank sheet for a new dataset
 #' * [validate_metadata()] - check a metadata sheet for missing fields or
 #'   placeholder markers
 #' * [check_spatial_crs()] - check that shipped spatial files use the EPSG

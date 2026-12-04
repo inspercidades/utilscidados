@@ -1,16 +1,3 @@
-# Shared strings, as in workbooks saved by Excel.
-write_metadata_xlsx <- function(path, sheet, x) {
-  openxlsx2::wb_workbook()$add_worksheet(sheet)$add_data(
-    x = x,
-    col_names = FALSE,
-    inline_strings = FALSE
-  )$save(path)
-}
-
-sheet_names <- function(path) {
-  unname(openxlsx2::wb_get_sheet_names(openxlsx2::wb_load(path)))
-}
-
 test_that("read_metadata returns all fields when fields=NULL", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
   write_metadata_xlsx(
@@ -81,21 +68,6 @@ test_that("read_metadata warns (not errors) on unknown field key", {
   )
   expect_equal(result$title, "Meu Estudo")
   expect_null(result$bogus_key)
-})
-
-test_that("update_metadata warns (not errors) on unknown field key", {
-  tmp <- withr::local_tempfile(fileext = ".xlsx")
-  write_metadata_xlsx(
-    tmp,
-    "Metadados",
-    data.frame(
-      V1 = "",
-      V2 = "T\u00edtulo",
-      V3 = "Old Title"
-    )
-  )
-
-  expect_warning(update_metadata(tmp, "Metadados", list(bogus_key = "v")))
 })
 
 test_that("update_metadata modifies values in-place", {
@@ -206,7 +178,7 @@ test_that("update_metadata writes to the labelled row after an empty row", {
   )
 })
 
-test_that("create_metadata_sheet creates new sheet from template", {
+test_that("create_metadata_sheet adds a sheet to an existing workbook", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
   write_metadata_xlsx(
     tmp,
@@ -254,70 +226,16 @@ test_that("create_metadata_sheet accepts initial_values", {
   expect_equal(result$title, "GPS Data")
 })
 
-test_that("create_metadata_sheet preserves merged cells and styles", {
-  tmp <- withr::local_tempfile(fileext = ".xlsx")
-  extraction_dir <- withr::local_tempdir()
-  openxlsx2::wb_workbook()$add_worksheet("Template")$add_data(
-    x = data.frame(
-      V1 = c("", "", "", "Merged"),
-      V2 = c("T\u00edtulo", "", "", ""),
-      V3 = c("old", "", "", "")
-    ),
-    col_names = FALSE
-  )$add_fill(dims = "B1", color = openxlsx2::wb_color("FFFF0000"))$merge_cells(
-    dims = "A4:B4"
-  )$save(tmp)
-
-  create_metadata_sheet(
-    tmp,
-    "New",
-    template_sheet = "Template",
-    initial_values = list(title = "new")
-  )
-
-  expect_equal(read_metadata(tmp, "New", "title")$title, "new")
-  utils::unzip(tmp, files = "xl/worksheets/sheet2.xml", exdir = extraction_dir)
-  sheet_xml <- paste(
-    readLines(
-      file.path(extraction_dir, "xl/worksheets/sheet2.xml"),
-      warn = FALSE
-    ),
-    collapse = ""
-  )
-  expect_match(sheet_xml, 'mergeCell ref="A4:B4"', fixed = TRUE)
-  expect_match(sheet_xml, '<c r="B1" s="[1-9]', perl = TRUE)
-})
-
-test_that("create_metadata_sheet does not save a failed initial update", {
-  tmp <- withr::local_tempfile(fileext = ".xlsx")
-  write_metadata_xlsx(
-    tmp,
-    "Template",
-    data.frame(V1 = c("", ""), V2 = rep("Assunto", 2), V3 = c("old1", "old2"))
-  )
-  original <- unname(tools::md5sum(tmp))
-
-  expect_error(
-    create_metadata_sheet(
-      tmp,
-      "New",
-      template_sheet = "Template",
-      initial_values = list(subject = c("one", "two", "three"))
-    ),
-    "subject"
-  )
-  expect_identical(unname(tools::md5sum(tmp)), original)
-  expect_identical(sheet_names(tmp), "Template")
-})
-
 test_that("validate_metadata passes on complete sheet", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
   write_metadata_xlsx(
     tmp,
     "Metadados",
     data.frame(
-      V1 = c("", "", "", "", "", ""),
+      V1 = rep("", 8),
       V2 = c(
+        "T\u00edtulo",
+        "Descri\u00e7\u00e3o",
         "Autor",
         "Produtor - se se aplica",
         "Contato Autor/Respons\u00e1vel",
@@ -326,6 +244,8 @@ test_that("validate_metadata passes on complete sheet", {
         "Assunto"
       ),
       V3 = c(
+        "Title",
+        "Description",
         "Author Name",
         "Producer Name",
         "contact@email.com",
@@ -353,7 +273,9 @@ test_that("validate_metadata warns on missing required fields", {
       V3 = c("", "", "")
     )
   )
-  expect_warning(validate_metadata(tmp, "Metadados"))
+  warnings <- capture_warnings(validate_metadata(tmp, "Metadados"))
+  expect_match(warnings, "Autor", all = FALSE)
+  expect_match(warnings, "Assunto", all = FALSE)
 })
 
 test_that("validate_metadata warns on placeholders", {
@@ -362,8 +284,10 @@ test_that("validate_metadata warns on placeholders", {
     tmp,
     "Metadados",
     data.frame(
-      V1 = c("", "", "", "", "", ""),
+      V1 = rep("", 8),
       V2 = c(
+        "T\u00edtulo",
+        "Descri\u00e7\u00e3o",
         "Autor",
         "Produtor - se se aplica",
         "Contato Autor/Respons\u00e1vel",
@@ -372,6 +296,8 @@ test_that("validate_metadata warns on placeholders", {
         "Assunto"
       ),
       V3 = c(
+        "Title",
+        "Description",
         "Author",
         "Producer",
         "contact@email.com",
@@ -381,7 +307,7 @@ test_that("validate_metadata warns on placeholders", {
       )
     )
   )
-  expect_warning(validate_metadata(tmp, "Metadados"))
+  expect_warning(validate_metadata(tmp, "Metadados"), "CONFIRMAR")
 })
 
 write_sheets <- function(path, sheets) {
@@ -568,7 +494,7 @@ test_that("metadata readers treat the text NA as missing", {
     tmp,
     "Metadados",
     data.frame(
-      V1 = rep("", 7),
+      V1 = rep("", 9),
       V2 = c(
         "Autor",
         "Produtor - se se aplica",
@@ -576,14 +502,26 @@ test_that("metadata readers treat the text NA as missing", {
         "Assunto",
         "Assunto",
         "Assunto",
-        "Título"
+        "Título",
+        "Descrição",
+        "Publicador"
       ),
-      V3 = c("NA", "Producer", "contact@email.com", "A", "B", "C", "NA")
+      V3 = c(
+        "NA",
+        "Producer",
+        "contact@email.com",
+        "A",
+        "B",
+        "C",
+        "Title",
+        "Description",
+        "NA"
+      )
     )
   )
 
   expect_error(validate_metadata(tmp, "Metadados", strict = TRUE), "Autor")
 
   update_metadata(tmp, "Metadados", list(author = "Fulano"))
-  expect_true(is.na(read_metadata(tmp, "Metadados", "title")$title))
+  expect_true(is.na(read_metadata(tmp, "Metadados", "publisher")$publisher))
 })

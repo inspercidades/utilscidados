@@ -39,7 +39,8 @@ dataset we export, document, and publish follows the same rules.
 | `write_dataset_readme()` | Generate a bilingual (EN/PT) README.txt skeleton |
 | `read_metadata()` | Read field values from a Dataverse metadata workbook |
 | `update_metadata()` | Write field values into a Dataverse metadata workbook |
-| `create_metadata_sheet()` | Clone a template sheet for a new dataset in the workbook |
+| `create_metadata_workbook()` | Create a Dataverse metadata workbook with blank sheets |
+| `create_metadata_sheet()` | Add a blank metadata sheet for a new dataset to a workbook |
 | `validate_metadata()` | Check a metadata sheet for missing fields or placeholders |
 
 The exporters share a few rules.

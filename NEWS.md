@@ -1,3 +1,63 @@
+# utilscidados 0.2.0
+
+## Breaking changes
+
+* Removed the `template_sheet` argument of `create_metadata_sheet()`. The
+  new sheet is built from the package's field list instead of cloned from
+  another sheet (#34).
+* Changed `update_metadata()` to raise an error for an unknown field key,
+  and for a known field the sheet has no row for. Both used to warn and
+  drop the value. The error for a missing row says the sheet predates the
+  field (#34).
+* Changed `distributor` to a multi-row field, like `subject`, `contact`,
+  and `geographic_coverage`. The new `topic_classification` field is
+  multi-row too. Updating either with a single value clears the field's
+  other rows (#34).
+* Changed the data frame `update_metadata()` returns invisibly to include
+  column `D` (Preenchimento) for sheets made by
+  `create_metadata_workbook()` or `create_metadata_sheet()` (#34).
+* Changed `validate_metadata()` to also require `Título` and
+  `Descrição`, following the required fields of the new sheet
+  layout (#34).
+* Changed `read_metadata()` to require `sheet_name` for workbooks with
+  more than one sheet. It used to read the first sheet silently (#33).
+* Replaced `openxlsx` with `openxlsx2` (>= 1.31) for every workbook read
+  and write (#41). Visible differences:
+  * Auto column widths differ by about one character.
+  * `export_tables_to_excel()` replaces characters Excel forbids in sheet
+    names with `_` and warns.
+  * `read_metadata()` reads explicit empty-string cells as `NA`.
+  * The data frame `update_metadata()` returns invisibly has columns `A`,
+    `B`, `C` instead of `X1`, `X2`, `X3`.
+  * `NaN` cells show `#VALUE!` instead of `#NUM!`.
+  * Datetime cells keep the `yyyy/mm/dd hh:mm:ss` format, but openxlsx2
+    stores it as `yyyy\/mm\/dd hh:mm:ss`. Excel shows both the same way.
+
+## New features
+
+* Added `create_metadata_workbook()`, which writes a workbook with one
+  blank metadata sheet per dataset (#34).
+* Added rows for related publications to new metadata sheets:
+  `related_datasets`, `publication_citation`, `publication_url`,
+  `publication_id_type`, and `publication_id`. Also added
+  `topic_classification` (#34).
+* Changed new metadata sheets to a four-column layout (Termo, Campo,
+  Valor, Preenchimento) with sections, required fields in bold, frozen
+  headers, and a landscape A4 print setup (#34).
+* Added `check_spatial_crs()`, which checks that shipped GeoJSON,
+  GeoPackage, Shapefile, and GeoParquet files use the EPSG code stated in
+  the metadata. When given the dataset description, it also checks that
+  every EPSG code mentioned there matches (#37).
+* Added a row for the geometry column of `sf` inputs to
+  `build_data_dictionary()`, with the geometry type and CRS (#35).
+
+## Bug fixes
+
+* Fixed `read_metadata()` reading the wrong column when column A is
+  empty (#41).
+* Fixed `read_metadata()` raising an opaque error for an unknown sheet
+  name or index. It now lists the available sheets (#33).
+
 # utilscidados 0.1.0
 
 First working release.

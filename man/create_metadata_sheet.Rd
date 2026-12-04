@@ -2,22 +2,14 @@
 % Please edit documentation in R/metadata_sheet.R
 \name{create_metadata_sheet}
 \alias{create_metadata_sheet}
-\title{Create a new metadata sheet from a template}
+\title{Add a metadata sheet to a workbook}
 \usage{
-create_metadata_sheet(
-  file_path,
-  new_sheet_name,
-  template_sheet = "1-bilhetagem",
-  initial_values = NULL
-)
+create_metadata_sheet(file_path, new_sheet_name, initial_values = NULL)
 }
 \arguments{
 \item{file_path}{Path to the \code{.xlsx} workbook.}
 
 \item{new_sheet_name}{Name for the new sheet.}
-
-\item{template_sheet}{Name of the existing sheet to use as a
-template (default \code{"1-bilhetagem"}).}
 
 \item{initial_values}{Optional named list of field values passed to
 \code{\link{update_metadata}}.}
@@ -26,8 +18,9 @@ template (default \code{"1-bilhetagem"}).}
 Invisibly returns \code{TRUE} on success.
 }
 \description{
-Copies the structure of an existing template sheet into a new sheet
-and optionally sets initial field values.
+Adds a blank metadata sheet, laid out as in
+\code{\link{create_metadata_workbook}}, to an existing workbook and
+optionally sets initial field values.
 }
 \examples{
 \dontrun{
