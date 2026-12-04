@@ -1,7 +1,9 @@
+# Shared strings, as in workbooks saved by Excel.
 write_metadata_xlsx <- function(path, sheet, x) {
   openxlsx2::wb_workbook()$add_worksheet(sheet)$add_data(
     x = x,
-    col_names = FALSE
+    col_names = FALSE,
+    inline_strings = FALSE
   )$save(path)
 }
 
@@ -493,4 +495,95 @@ test_that("update_metadata writes column C when column A is empty", {
   values <- openxlsx2::read_xlsx(tmp, col_names = FALSE, start_col = 1)
   expect_identical(values[[3]], c("old", "new"))
   expect_identical(ncol(values), 3L)
+})
+
+test_that("update_metadata keeps merges, tables, and neighbouring cells", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  # The title value sits in merge C1:D1; the author value sits in table B3:C4.
+  openxlsx2::wb_workbook()$add_worksheet("Metadados")$add_data(
+    x = data.frame(
+      V1 = c("", "note"),
+      V2 = c("T\u00edtulo", "x"),
+      V3 = c("old title", "y"),
+      V4 = c("", "keep")
+    ),
+    col_names = FALSE
+  )$merge_cells(dims = "C1:D1")$add_data_table(
+    x = data.frame(label = "Autor", value = "old author"),
+    dims = "B3",
+    table_name = "authors"
+  )$save(tmp)
+
+  update_metadata(
+    tmp,
+    "Metadados",
+    list(title = "new title", author = "new author")
+  )
+
+  wb <- openxlsx2::wb_load(tmp)
+  expect_identical(wb$worksheets[[1]]$mergeCells, '<mergeCell ref="C1:D1"/>')
+  expect_true("authors" %in% unlist(wb$get_tables()))
+  cells <- openxlsx2::read_xlsx(tmp, "Metadados", col_names = FALSE)
+  expect_identical(cells[[3]], c("new title", "y", "value", "new author"))
+  expect_identical(cells[[1]][2], "note")
+  expect_identical(cells[[4]][2], "keep")
+})
+
+test_that("update_metadata clears repeated labels in non-adjacent rows", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  write_metadata_xlsx(
+    tmp,
+    "Metadados",
+    data.frame(
+      V1 = c("", "", ""),
+      V2 = c("Assunto", "Autor", "Assunto"),
+      V3 = c("old1", "author", "old3")
+    )
+  )
+
+  update_metadata(tmp, "Metadados", list(subject = "new"))
+
+  cells <- openxlsx2::read_xlsx(tmp, "Metadados", col_names = FALSE)
+  expect_identical(cells[[3]], c("new", "author", NA))
+})
+
+test_that("update_metadata writes text that legacy readers keep intact", {
+  skip_if_not_installed("openxlsx")
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  write_metadata_xlsx(
+    tmp,
+    "Metadados",
+    data.frame(V1 = "", V2 = "Título", V3 = "old")
+  )
+
+  update_metadata(tmp, "Metadados", list(title = "  padded  "))
+
+  legacy <- openxlsx::read.xlsx(tmp, "Metadados", colNames = FALSE, cols = 3)
+  expect_identical(legacy[[1]], "  padded  ")
+})
+
+test_that("metadata readers treat the text NA as missing", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  write_metadata_xlsx(
+    tmp,
+    "Metadados",
+    data.frame(
+      V1 = rep("", 7),
+      V2 = c(
+        "Autor",
+        "Produtor - se se aplica",
+        "Contato Autor/Responsável",
+        "Assunto",
+        "Assunto",
+        "Assunto",
+        "Título"
+      ),
+      V3 = c("NA", "Producer", "contact@email.com", "A", "B", "C", "NA")
+    )
+  )
+
+  expect_error(validate_metadata(tmp, "Metadados", strict = TRUE), "Autor")
+
+  update_metadata(tmp, "Metadados", list(author = "Fulano"))
+  expect_true(is.na(read_metadata(tmp, "Metadados", "title")$title))
 })

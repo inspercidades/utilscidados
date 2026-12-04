@@ -31,6 +31,9 @@ field_map <- list(
   "temporal_coverage" = "Cobertura temporal"
 )
 
+# Text and error cells read as missing, as openxlsx did.
+metadata_na <- c("#N/A", "NA")
+
 #' Update metadata values in an existing metadata sheet
 #'
 #' Writes values (title, author, keywords, etc.) into column 3 of a
@@ -78,7 +81,8 @@ update_metadata_workbook <- function(wb, sheet_name, updates) {
     skip_empty_rows = FALSE,
     skip_empty_cols = FALSE,
     start_col = 1,
-    detect_dates = FALSE
+    detect_dates = FALSE,
+    na = metadata_na
   )
   changes <- list()
 
@@ -120,18 +124,25 @@ update_metadata_workbook <- function(wb, sheet_name, updates) {
   }
 
   for (change in changes) {
-    wb$clean_sheet(
-      sheet = sheet_name,
-      dims = openxlsx2::wb_dims(rows = change$rows, cols = 3),
-      styles = FALSE
-    )
+    for (row in change$rows) {
+      # Clear the value only; merges, tables, and hyperlinks stay.
+      wb$clean_sheet(
+        sheet = sheet_name,
+        dims = openxlsx2::wb_dims(rows = row, cols = 3),
+        styles = FALSE,
+        merged_cells = FALSE,
+        hyperlinks = FALSE,
+        tables = FALSE
+      )
+    }
     for (i in seq_along(change$values)) {
       if (!is.na(change$values[i])) {
         wb$add_data(
           sheet = sheet_name,
           x = change$values[i],
           dims = openxlsx2::wb_dims(rows = change$rows[i], cols = 3),
-          col_names = FALSE
+          col_names = FALSE,
+          inline_strings = FALSE
         )
       }
     }
@@ -207,7 +218,8 @@ read_metadata <- function(file_path, sheet_name, fields = NULL) {
     sheet = sheet_name,
     col_names = FALSE,
     start_col = 1,
-    detect_dates = FALSE
+    detect_dates = FALSE,
+    na = metadata_na
   )
 
   if (is.null(fields)) {
