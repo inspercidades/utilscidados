@@ -9,6 +9,13 @@
   and for a known field the sheet has no row for. Both used to warn and
   drop the value. The error for a missing row says the sheet predates the
   field (#34).
+* Changed `distributor` to a multi-row field, like `subject`, `contact`,
+  and `geographic_coverage`. The new `topic_classification` field is
+  multi-row too. Updating either with a single value clears the field's
+  other rows (#34).
+* Changed the data frame `update_metadata()` returns invisibly to include
+  column `D` (Preenchimento) for sheets made by
+  `create_metadata_workbook()` or `create_metadata_sheet()` (#34).
 * Changed `validate_metadata()` to also require `Título` and
   `Descrição`, following the required fields of the new sheet
   layout (#34).
@@ -23,6 +30,8 @@
   * The data frame `update_metadata()` returns invisibly has columns `A`,
     `B`, `C` instead of `X1`, `X2`, `X3`.
   * `NaN` cells show `#VALUE!` instead of `#NUM!`.
+  * Datetime cells keep the `yyyy/mm/dd hh:mm:ss` format, but openxlsx2
+    stores it as `yyyy\/mm\/dd hh:mm:ss`. Excel shows both the same way.
 
 ## New features
 
@@ -37,7 +46,8 @@
   headers, and a landscape A4 print setup (#34).
 * Added `check_spatial_crs()`, which checks that shipped GeoJSON,
   GeoPackage, Shapefile, and GeoParquet files use the EPSG code stated in
-  the metadata (#37).
+  the metadata. When given the dataset description, it also checks that
+  every EPSG code mentioned there matches (#37).
 * Added a row for the geometry column of `sf` inputs to
   `build_data_dictionary()`, with the geometry type and CRS (#35).
 
