@@ -33,7 +33,7 @@ TABLE_FORMATS <- list(
     writer = function(dat, path, overwrite) {
       openxlsx2::wb_workbook(theme = "Office 2013 - 2022 Theme") |>
         openxlsx2::wb_add_worksheet("Sheet1") |>
-        openxlsx2::wb_add_data(x = dat, na = NULL) |>
+        add_table_data(dat) |>
         openxlsx2::wb_save(path)
     }
   ),

@@ -88,3 +88,34 @@ test_that("export_tables_to_excel sets fonts, header style, and widths", {
     ignore_attr = TRUE
   )
 })
+
+test_that("sanitized sheet names do not displace valid names", {
+  tables <- list(
+    "a:b" = data.frame(value = 1),
+    "a b" = data.frame(value = 2)
+  )
+  path <- withr::local_tempfile(fileext = ".xlsx")
+  suppressMessages(export_tables_to_excel(tables, path))
+
+  expect_equal(openxlsx2::read_xlsx(path, "a b")$value, 2)
+  expect_equal(openxlsx2::read_xlsx(path, "a_b")$value, 1)
+})
+
+test_that("export_tables_to_excel keeps integer64 digits, padded text, and seconds", {
+  skip_if_not_installed("bit64")
+  skip_if_not_installed("openxlsx")
+  path <- withr::local_tempfile(fileext = ".xlsx")
+  tables <- list(
+    data = data.frame(
+      id = bit64::as.integer64("1234567890123456789"),
+      label = "  padded  ",
+      time = as.POSIXct("2024-01-02 03:04:05", tz = "UTC")
+    )
+  )
+  suppressMessages(export_tables_to_excel(tables, path))
+
+  legacy <- openxlsx::read.xlsx(path, "data")
+  expect_identical(legacy$id, "1234567890123456789")
+  expect_identical(legacy$label, "  padded  ")
+  expect_identical(cell_numfmt(path, "data", "C2"), "yyyy/mm/dd hh:mm:ss")
+})

@@ -110,7 +110,7 @@ export_tables_to_excel <- function(
       {
         wb <- openxlsx2::wb_add_worksheet(wb, sheet_name)
         # Later calls target the new sheet, whose name openxlsx2 may clean.
-        wb <- openxlsx2::wb_add_data(wb, x = table_data, na = NULL)
+        wb <- add_table_data(wb, table_data)
         if (nrow(table_data) > 0 && ncol(table_data) > 0) {
           cols <- seq_len(ncol(table_data))
           wb <- openxlsx2::wb_add_font(
@@ -178,6 +178,13 @@ resolve_sheet_names <- function(tables) {
   }
 
   original <- sheet_names
+  sheet_names <- gsub("[\\[\\]:*?/\\\\]", "_", sheet_names, perl = TRUE)
+  sanitized <- which(sheet_names != original)
+  if (length(sanitized) > 0) {
+    cli::cli_alert_warning(
+      "Replaced characters Excel forbids in sheet names: {.val {original[sanitized]}} -> {.val {sheet_names[sanitized]}}"
+    )
+  }
   sheet_names <- ifelse(
     nchar(sheet_names) > 31,
     substr(sheet_names, 1, 31),
@@ -201,7 +208,8 @@ resolve_sheet_names <- function(tables) {
       "Duplicate sheet names detected after truncation - adding suffixes"
     )
     used <- character()
-    for (i in seq_along(sheet_names)) {
+    # Unchanged names keep their spelling; altered names take the suffixes.
+    for (i in order(sheet_names != original)) {
       base <- sheet_names[i]
       candidate <- base
       suffix <- 1L

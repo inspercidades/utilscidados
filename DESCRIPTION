@@ -34,8 +34,10 @@ Imports:
     tidyr,
     utils
 Suggests:
+    bit64,
     knitr,
     mapboxapi,
+    openxlsx,
     rmapshaper,
     rmarkdown,
     testthat (>= 3.0.0),

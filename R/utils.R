@@ -168,3 +168,23 @@ summarise_exports <- function(exported_files, out_dir, epsg = NULL) {
   }
   return(invisible(NULL))
 }
+
+#' Write a data frame to the current worksheet
+#'
+#' Keeps the cell output of openxlsx: shared strings, blank missing
+#' cells, integer64 columns as text, and datetimes with seconds.
+#'
+#' @param wb A `wbWorkbook`.
+#' @param x A data frame.
+#' @return The modified `wbWorkbook`.
+#' @keywords internal
+#' @noRd
+add_table_data <- function(wb, x) {
+  for (i in which(vapply(x, inherits, logical(1), what = "integer64"))) {
+    x[[i]] <- as.character(x[[i]])
+  }
+
+  old <- options(openxlsx2.datetimeFormat = "yyyy/mm/dd hh:mm:ss")
+  on.exit(options(old), add = TRUE)
+  openxlsx2::wb_add_data(wb, x = x, na = NULL, inline_strings = FALSE)
+}
