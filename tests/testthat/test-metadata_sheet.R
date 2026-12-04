@@ -1,19 +1,25 @@
+write_metadata_xlsx <- function(path, sheet, x) {
+  openxlsx2::wb_workbook()$add_worksheet(sheet)$add_data(
+    x = x,
+    col_names = FALSE
+  )$save(path)
+}
+
+sheet_names <- function(path) {
+  unname(openxlsx2::wb_get_sheet_names(openxlsx2::wb_load(path)))
+}
+
 test_that("read_metadata returns all fields when fields=NULL", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Metadados")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "Metadados",
-    x = data.frame(
+    data.frame(
       V1 = c("", ""),
       V2 = c("T\u00edtulo", "Autor"),
-      V3 = c("Meu Estudo", "Fulano"),
-      stringsAsFactors = FALSE
-    ),
-    colNames = FALSE
+      V3 = c("Meu Estudo", "Fulano")
+    )
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
 
   result <- read_metadata(tmp, "Metadados")
   expect_type(result, "character")
@@ -23,20 +29,15 @@ test_that("read_metadata returns all fields when fields=NULL", {
 
 test_that("read_metadata filters by fields when specified", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Metadados")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "Metadados",
-    x = data.frame(
+    data.frame(
       V1 = c("", ""),
       V2 = c("T\u00edtulo", "Autor"),
-      V3 = c("Meu Estudo", "Fulano"),
-      stringsAsFactors = FALSE
-    ),
-    colNames = FALSE
+      V3 = c("Meu Estudo", "Fulano")
+    )
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
 
   result <- read_metadata(tmp, "Metadados", fields = c("title", "author"))
   expect_named(result, c("title", "author"))
@@ -46,20 +47,15 @@ test_that("read_metadata filters by fields when specified", {
 
 test_that("read_metadata returns NA for missing fields", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Metadados")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "Metadados",
-    x = data.frame(
+    data.frame(
       V1 = "",
       V2 = "T\u00edtulo",
-      V3 = "Meu Estudo",
-      stringsAsFactors = FALSE
-    ),
-    colNames = FALSE
+      V3 = "Meu Estudo"
+    )
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
 
   result <- read_metadata(tmp, "Metadados", fields = c("title", "author"))
   expect_equal(result$title, "Meu Estudo")
@@ -68,20 +64,15 @@ test_that("read_metadata returns NA for missing fields", {
 
 test_that("read_metadata warns (not errors) on unknown field key", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Metadados")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "Metadados",
-    x = data.frame(
+    data.frame(
       V1 = "",
       V2 = "T\u00edtulo",
-      V3 = "Meu Estudo",
-      stringsAsFactors = FALSE
-    ),
-    colNames = FALSE
+      V3 = "Meu Estudo"
+    )
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
 
   expect_warning(
     result <- read_metadata(tmp, "Metadados", fields = c("title", "bogus_key"))
@@ -92,40 +83,30 @@ test_that("read_metadata warns (not errors) on unknown field key", {
 
 test_that("update_metadata warns (not errors) on unknown field key", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Metadados")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "Metadados",
-    x = data.frame(
+    data.frame(
       V1 = "",
       V2 = "T\u00edtulo",
-      V3 = "Old Title",
-      stringsAsFactors = FALSE
-    ),
-    colNames = FALSE
+      V3 = "Old Title"
+    )
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
 
   expect_warning(update_metadata(tmp, "Metadados", list(bogus_key = "v")))
 })
 
 test_that("update_metadata modifies values in-place", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Metadados")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "Metadados",
-    x = data.frame(
+    data.frame(
       V1 = c("", ""),
       V2 = c("T\u00edtulo", "Autor"),
-      V3 = c("Old Title", "Old Author"),
-      stringsAsFactors = FALSE
-    ),
-    colNames = FALSE
+      V3 = c("Old Title", "Old Author")
+    )
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
 
   update_metadata(tmp, "Metadados", list(title = "New Title"))
 
@@ -135,20 +116,15 @@ test_that("update_metadata modifies values in-place", {
 
 test_that("update_metadata updates multiple subjects (keywords)", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Metadados")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "Metadados",
-    x = data.frame(
+    data.frame(
       V1 = c("", "", "", ""),
       V2 = c("T\u00edtulo", "Assunto", "Assunto", "Assunto"),
-      V3 = c("Title", "", "", ""),
-      stringsAsFactors = FALSE
-    ),
-    colNames = FALSE
+      V3 = c("Title", "", "", "")
+    )
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
 
   update_metadata(
     tmp,
@@ -162,19 +138,15 @@ test_that("update_metadata updates multiple subjects (keywords)", {
 
 test_that("update_metadata clears unused repeated rows", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Metadados")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "Metadados",
     data.frame(
       V1 = rep("", 3),
       V2 = rep("Assunto", 3),
       V3 = c("old1", "old2", "old3")
-    ),
-    colNames = FALSE
+    )
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
 
   update_metadata(tmp, "Metadados", list(subject = "new"))
 
@@ -183,15 +155,11 @@ test_that("update_metadata clears unused repeated rows", {
 
 test_that("update_metadata rejects repeated values beyond template capacity", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Metadados")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "Metadados",
-    data.frame(V1 = c("", ""), V2 = rep("Assunto", 2), V3 = c("old1", "old2")),
-    colNames = FALSE
+    data.frame(V1 = c("", ""), V2 = rep("Assunto", 2), V3 = c("old1", "old2"))
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
   original <- unname(tools::md5sum(tmp))
 
   expect_error(
@@ -203,15 +171,11 @@ test_that("update_metadata rejects repeated values beyond template capacity", {
 
 test_that("one repeated-field row also has a one-value capacity", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Metadados")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "Metadados",
-    data.frame(V1 = "", V2 = "Assunto", V3 = "old"),
-    colNames = FALSE
+    data.frame(V1 = "", V2 = "Assunto", V3 = "old")
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
   original <- unname(tools::md5sum(tmp))
 
   expect_error(
@@ -223,95 +187,65 @@ test_that("one repeated-field row also has a one-value capacity", {
 
 test_that("update_metadata writes to the labelled row after an empty row", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Metadados")
-  openxlsx::writeData(
-    wb,
-    "Metadados",
-    data.frame(V1 = "", V2 = "T\u00edtulo", V3 = "old title"),
-    colNames = FALSE
-  )
-  openxlsx::writeData(
-    wb,
-    "Metadados",
-    data.frame(V1 = "", V2 = "Autor", V3 = "old"),
-    colNames = FALSE,
-    startRow = 3
-  )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
+  openxlsx2::wb_workbook()$add_worksheet("Metadados")$add_data(
+    x = data.frame(V1 = "", V2 = "T\u00edtulo", V3 = "old title"),
+    col_names = FALSE
+  )$add_data(
+    x = data.frame(V1 = "", V2 = "Autor", V3 = "old"),
+    col_names = FALSE,
+    start_row = 3
+  )$save(tmp)
 
   update_metadata(tmp, "Metadados", list(author = "new"))
 
   expect_equal(
-    openxlsx::readWorkbook(
-      tmp,
-      "Metadados",
-      cols = 3,
-      rows = 3,
-      colNames = FALSE
-    )[1, 1],
+    openxlsx2::read_xlsx(tmp, "Metadados", dims = "C3", col_names = FALSE)[[1]],
     "new"
   )
 })
 
 test_that("create_metadata_sheet creates new sheet from template", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "1-bilhetagem")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "1-bilhetagem",
-    x = data.frame(
+    data.frame(
       V1 = "",
       V2 = "T\u00edtulo",
-      V3 = "",
-      stringsAsFactors = FALSE
-    ),
-    colNames = FALSE
+      V3 = ""
+    )
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
 
   create_metadata_sheet(tmp, "3-gps-onibus")
-  sheet_names <- names(openxlsx::loadWorkbook(tmp))
-  expect_true("3-gps-onibus" %in% sheet_names)
+  expect_true("3-gps-onibus" %in% sheet_names(tmp))
 })
 
 test_that("create_metadata_sheet aborts if sheet already exists", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Metadados")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "Metadados",
-    x = data.frame(
+    data.frame(
       V1 = "",
       V2 = "T\u00edtulo",
-      V3 = "",
-      stringsAsFactors = FALSE
-    ),
-    colNames = FALSE
+      V3 = ""
+    )
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
 
   expect_error(create_metadata_sheet(tmp, "Metadados"))
 })
 
 test_that("create_metadata_sheet accepts initial_values", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "1-bilhetagem")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "1-bilhetagem",
-    x = data.frame(
+    data.frame(
       V1 = "",
       V2 = "T\u00edtulo",
-      V3 = "",
-      stringsAsFactors = FALSE
-    ),
-    colNames = FALSE
+      V3 = ""
+    )
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
 
   create_metadata_sheet(tmp, "3-gps", initial_values = list(title = "GPS Data"))
   result <- read_metadata(tmp, "3-gps", fields = "title")
@@ -321,27 +255,16 @@ test_that("create_metadata_sheet accepts initial_values", {
 test_that("create_metadata_sheet preserves merged cells and styles", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
   extraction_dir <- withr::local_tempdir()
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Template")
-  openxlsx::writeData(
-    wb,
-    "Template",
-    data.frame(
+  openxlsx2::wb_workbook()$add_worksheet("Template")$add_data(
+    x = data.frame(
       V1 = c("", "", "", "Merged"),
       V2 = c("T\u00edtulo", "", "", ""),
       V3 = c("old", "", "", "")
     ),
-    colNames = FALSE
-  )
-  openxlsx::addStyle(
-    wb,
-    "Template",
-    openxlsx::createStyle(fgFill = "#FF0000"),
-    rows = 1,
-    cols = 2
-  )
-  openxlsx::mergeCells(wb, "Template", cols = 1:2, rows = 4)
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
+    col_names = FALSE
+  )$add_fill(dims = "B1", color = openxlsx2::wb_color("FFFF0000"))$merge_cells(
+    dims = "A4:B4"
+  )$save(tmp)
 
   create_metadata_sheet(
     tmp,
@@ -365,15 +288,11 @@ test_that("create_metadata_sheet preserves merged cells and styles", {
 
 test_that("create_metadata_sheet does not save a failed initial update", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Template")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "Template",
-    data.frame(V1 = c("", ""), V2 = rep("Assunto", 2), V3 = c("old1", "old2")),
-    colNames = FALSE
+    data.frame(V1 = c("", ""), V2 = rep("Assunto", 2), V3 = c("old1", "old2"))
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
   original <- unname(tools::md5sum(tmp))
 
   expect_error(
@@ -386,17 +305,15 @@ test_that("create_metadata_sheet does not save a failed initial update", {
     "subject"
   )
   expect_identical(unname(tools::md5sum(tmp)), original)
-  expect_identical(names(openxlsx::loadWorkbook(tmp)), "Template")
+  expect_identical(sheet_names(tmp), "Template")
 })
 
 test_that("validate_metadata passes on complete sheet", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Metadados")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "Metadados",
-    x = data.frame(
+    data.frame(
       V1 = c("", "", "", "", "", ""),
       V2 = c(
         "Autor",
@@ -413,46 +330,36 @@ test_that("validate_metadata passes on complete sheet", {
         "Mobilidade",
         "Transporte",
         "GPS"
-      ),
-      stringsAsFactors = FALSE
-    ),
-    colNames = FALSE
+      )
+    )
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
   expect_true(validate_metadata(tmp, "Metadados"))
 })
 
 test_that("validate_metadata warns on missing required fields", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Metadados")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "Metadados",
-    x = data.frame(
+    data.frame(
       V1 = c("", "", ""),
       V2 = c(
         "Autor",
         "Produtor - se se aplica",
         "Contato Autor/Respons\u00e1vel"
       ),
-      V3 = c("", "", ""),
-      stringsAsFactors = FALSE
-    ),
-    colNames = FALSE
+      V3 = c("", "", "")
+    )
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
   expect_warning(validate_metadata(tmp, "Metadados"))
 })
 
 test_that("validate_metadata warns on placeholders", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  wb <- openxlsx::createWorkbook()
-  openxlsx::addWorksheet(wb, "Metadados")
-  openxlsx::writeData(
-    wb,
+  write_metadata_xlsx(
+    tmp,
     "Metadados",
-    x = data.frame(
+    data.frame(
       V1 = c("", "", "", "", "", ""),
       V2 = c(
         "Autor",
@@ -469,28 +376,22 @@ test_that("validate_metadata warns on placeholders", {
         "Mobilidade",
         "Transporte",
         "[CONFIRMAR...]"
-      ),
-      stringsAsFactors = FALSE
-    ),
-    colNames = FALSE
+      )
+    )
   )
-  openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
   expect_warning(validate_metadata(tmp, "Metadados"))
 })
 
 write_sheets <- function(path, sheets) {
-  wb <- openxlsx::createWorkbook()
-  for (i in seq_along(sheets)) {
-    sheet <- sheets[i]
-    openxlsx::addWorksheet(wb, sheet)
-    openxlsx::writeData(
-      wb,
-      i,
-      data.frame(V1 = "", V2 = "Título", V3 = paste("Title", sheet)),
-      colNames = FALSE
+  wb <- openxlsx2::wb_workbook()
+  for (sheet in sheets) {
+    wb$add_worksheet(sheet)
+    wb$add_data(
+      x = data.frame(V1 = "", V2 = "Título", V3 = paste("Title", sheet)),
+      col_names = FALSE
     )
   }
-  openxlsx::saveWorkbook(wb, path, overwrite = TRUE)
+  wb$save(path)
 }
 
 test_that("read_metadata requires sheet_name for multi-sheet workbooks", {
@@ -565,14 +466,10 @@ test_that("read_metadata lists every sheet in large workbooks", {
 
 test_that("update_metadata keeps the value cell style", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  openxlsx2::wb_workbook()$
-    add_worksheet("Metadados")$
-    add_data(
-      x = data.frame(V1 = "s", V2 = "Título", V3 = "old"),
-      col_names = FALSE
-    )$
-    add_fill(dims = "C1", color = openxlsx2::wb_color("FFFF0000"))$
-    save(tmp)
+  openxlsx2::wb_workbook()$add_worksheet("Metadados")$add_data(
+    x = data.frame(V1 = "s", V2 = "Título", V3 = "old"),
+    col_names = FALSE
+  )$add_fill(dims = "C1", color = openxlsx2::wb_color("FFFF0000"))$save(tmp)
   style_before <- openxlsx2::wb_get_cell_style(openxlsx2::wb_load(tmp), 1, "C1")
 
   update_metadata(tmp, "Metadados", list(title = "new"))
@@ -585,14 +482,11 @@ test_that("update_metadata keeps the value cell style", {
 
 test_that("update_metadata writes column C when column A is empty", {
   tmp <- withr::local_tempfile(fileext = ".xlsx")
-  openxlsx2::wb_workbook()$
-    add_worksheet("Metadados")$
-    add_data(
-      x = data.frame(V2 = c("Título", "Autor"), V3 = c("old", "old")),
-      col_names = FALSE,
-      dims = "B1"
-    )$
-    save(tmp)
+  openxlsx2::wb_workbook()$add_worksheet("Metadados")$add_data(
+    x = data.frame(V2 = c("Título", "Autor"), V3 = c("old", "old")),
+    col_names = FALSE,
+    dims = "B1"
+  )$save(tmp)
 
   update_metadata(tmp, "Metadados", list(author = "new"))
 

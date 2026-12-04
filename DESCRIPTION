@@ -24,7 +24,7 @@ Imports:
     data.table,
     dplyr,
     jsonlite,
-    openxlsx,
+    openxlsx2 (>= 1.23),
     rlang,
     sf (>= 1.0-8),
     sfarrow,

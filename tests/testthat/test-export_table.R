@@ -31,10 +31,13 @@ test_that("XLSX export keeps columns, values, and overwrite behavior", {
 
   paths <- export_table(dat, "Example", out_dir, extension = "xlsx")
   expect_identical(paths, path)
-  expect_identical(names(openxlsx::loadWorkbook(path)), "Sheet1")
-  expect_equal(openxlsx::readWorkbook(path, 1, detectDates = TRUE), dat)
+  expect_identical(
+    unname(openxlsx2::wb_get_sheet_names(openxlsx2::wb_load(path))),
+    "Sheet1"
+  )
+  expect_equal(openxlsx2::read_xlsx(path, 1), dat, ignore_attr = TRUE)
   # Missing values stay blank cells instead of Excel #N/A errors.
-  raw <- openxlsx2::read_xlsx(path, 1, na.strings = "")
+  raw <- openxlsx2::read_xlsx(path, 1, na = "")
   expect_true(is.na(raw$value[2]))
   expect_true(is.na(raw$date[2]))
 
@@ -55,5 +58,5 @@ test_that("XLSX export keeps columns, values, and overwrite behavior", {
     overwrite = TRUE
   )
   expect_identical(replaced, path)
-  expect_equal(openxlsx::readWorkbook(path, 1), revised)
+  expect_equal(openxlsx2::read_xlsx(path, 1), revised, ignore_attr = TRUE)
 })

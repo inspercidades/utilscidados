@@ -15,7 +15,7 @@ test_that("export_tables_to_excel protects an existing workbook", {
     path,
     overwrite = TRUE
   )
-  expect_equal(openxlsx::readWorkbook(path, "data")$value, 2L)
+  expect_equal(openxlsx2::read_xlsx(path, "data")$value, 2)
 })
 
 test_that("Excel sheet names remain unique after truncation", {
@@ -31,7 +31,10 @@ test_that("Excel sheet names remain unique after truncation", {
 
   path <- tempfile(fileext = ".xlsx")
   suppressMessages(export_tables_to_excel(tables, path))
-  expect_setequal(openxlsx::getSheetNames(path), sheets)
+  expect_setequal(
+    openxlsx2::wb_get_sheet_names(openxlsx2::wb_load(path)),
+    sheets
+  )
 })
 
 test_that("export_tables_to_excel sets fonts, header style, and widths", {
@@ -66,11 +69,11 @@ test_that("export_tables_to_excel sets fonts, header style, and widths", {
     wb$styles_mgr$styles$fonts[font_id + 1]
   }
   for (cell in c("A1", "B1", "C1")) {
-    expect_match(font_of(cell), "<b/>", fixed = TRUE)
+    expect_match(font_of(cell), "<b( val=\"1\")?/>")
     expect_match(font_of(cell), '<sz val="14"/>', fixed = TRUE)
     expect_match(font_of(cell), '<name val="Arial"/>', fixed = TRUE)
   }
-  expect_no_match(font_of("A2"), "<b/>", fixed = TRUE)
+  expect_no_match(font_of("A2"), "<b[ />]")
   expect_match(cell_xf("C2"), 'numFmtId="14"', fixed = TRUE)
 
   cols <- wb$worksheets[[1]]$cols_attr
