@@ -494,7 +494,7 @@ test_that("metadata readers treat the text NA as missing", {
     tmp,
     "Metadados",
     data.frame(
-      V1 = rep("", 7),
+      V1 = rep("", 9),
       V2 = c(
         "Autor",
         "Produtor - se se aplica",
@@ -502,17 +502,26 @@ test_that("metadata readers treat the text NA as missing", {
         "Assunto",
         "Assunto",
         "Assunto",
-        "Título"
+        "Título",
+        "Descrição",
+        "Publicador"
       ),
-      V3 = c("NA", "Producer", "contact@email.com", "A", "B", "C", "NA")
+      V3 = c(
+        "NA",
+        "Producer",
+        "contact@email.com",
+        "A",
+        "B",
+        "C",
+        "Title",
+        "Description",
+        "NA"
+      )
     )
   )
 
-  expect_error(
-    validate_metadata(tmp, "Metadados", strict = TRUE),
-    "T\u00edtulo"
-  )
+  expect_error(validate_metadata(tmp, "Metadados", strict = TRUE), "Autor")
 
   update_metadata(tmp, "Metadados", list(author = "Fulano"))
-  expect_true(is.na(read_metadata(tmp, "Metadados", "title")$title))
+  expect_true(is.na(read_metadata(tmp, "Metadados", "publisher")$publisher))
 })

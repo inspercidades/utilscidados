@@ -71,6 +71,7 @@ metadata_na <- c("#N/A", "NA")
 #' )
 #' }
 update_metadata <- function(file_path, sheet_name, updates) {
+  check_updates(updates)
   wb <- openxlsx2::wb_load(file_path)
   df <- update_metadata_workbook(wb, sheet_name, updates)
   openxlsx2::wb_save(wb, file_path, overwrite = TRUE)
@@ -86,6 +87,7 @@ update_metadata_workbook <- function(
   updates,
   call = rlang::caller_env()
 ) {
+  check_updates(updates, call = call)
   check_field_keys(names(updates), call = call)
   # shortcut: templates must start on row 1; parse cell coordinates if leading blank rows are needed.
   df <- openxlsx2::wb_to_df(
@@ -275,16 +277,7 @@ read_metadata <- function(file_path, sheet_name, fields = NULL) {
 #' update_metadata(path, "1-onibus", list(title = "Viagens de \u00f4nibus"))
 #' read_metadata(path, "1-onibus", fields = "title")
 create_metadata_workbook <- function(file_path, sheets, overwrite = FALSE) {
-  if (
-    !is.character(sheets) ||
-      length(sheets) == 0 ||
-      anyNA(sheets) ||
-      anyDuplicated(tolower(sheets)) > 0
-  ) {
-    cli::cli_abort(
-      "{.arg sheets} must be a character vector of unique sheet names."
-    )
-  }
+  check_sheet_names(sheets)
   if (file.exists(file_path) && !overwrite) {
     cli::cli_abort(
       c(
@@ -334,11 +327,20 @@ create_metadata_sheet <- function(
   new_sheet_name,
   initial_values = NULL
 ) {
-  wb <- openxlsx2::wb_load(file_path)
-
-  if (new_sheet_name %in% openxlsx2::wb_get_sheet_names(wb)) {
-    cli::cli_abort("Sheet {.val {new_sheet_name}} already exists.")
+  if (
+    !is.null(initial_values) &&
+      (!is.list(initial_values) || is.null(names(initial_values)))
+  ) {
+    cli::cli_abort(
+      c(
+        "{.arg initial_values} must be a named list, not {.obj_type_friendly {initial_values}}.",
+        "i" = "The {.arg template_sheet} argument was removed in utilscidados 0.2.0."
+      )
+    )
   }
+  wb <- openxlsx2::wb_load(file_path)
+  existing <- unname(openxlsx2::wb_get_sheet_names(wb))
+  check_sheet_names(new_sheet_name, existing, arg = "new_sheet_name")
 
   add_metadata_sheet(wb, new_sheet_name)
   if (!is.null(initial_values)) {
@@ -438,6 +440,62 @@ add_metadata_sheet <- function(wb, sheet_name) {
   wb$freeze_pane(first_active_row = 3, first_active_col = 3)
   wb$page_setup(fit_to_width = TRUE, print_title_rows = 1:2)
   return(invisible(wb))
+}
+
+check_updates <- function(updates, call = rlang::caller_env()) {
+  keys <- names(updates)
+  if (
+    !is.list(updates) ||
+      is.null(keys) ||
+      any(is.na(keys) | keys == "") ||
+      anyDuplicated(keys) > 0
+  ) {
+    cli::cli_abort(
+      "{.arg updates} must be a list with unique, non-empty names.",
+      call = call
+    )
+  }
+}
+
+# Excel sheet names: 1 to 31 characters, none of `[]:*?/\`, and unique
+# ignoring case among themselves and the sheets already in the workbook.
+check_sheet_names <- function(
+  sheets,
+  existing = character(),
+  arg = "sheets",
+  call = rlang::caller_env()
+) {
+  if (!is.character(sheets) || length(sheets) == 0 || anyNA(sheets)) {
+    cli::cli_abort(
+      "{.arg {arg}} must be a character vector of sheet names.",
+      call = call
+    )
+  }
+  bad <- sheets[
+    !nzchar(sheets) |
+      nchar(sheets) > 31 |
+      grepl("[\\[\\]:*?/\\\\]", sheets, perl = TRUE)
+  ]
+  if (length(bad) > 0) {
+    cli::cli_abort(
+      c(
+        "{.arg {arg}} has names Excel cannot use: {.val {bad}}.",
+        "i" = "Sheet names need 1 to 31 characters and none of {.code [ ] : * ? / \\}."
+      ),
+      call = call
+    )
+  }
+  lower <- tolower(c(existing, sheets))
+  clash <- sheets[duplicated(lower)[length(existing) + seq_along(sheets)]]
+  if (length(clash) > 0) {
+    cli::cli_abort(
+      c(
+        "{.arg {arg}} has names already in use: {.val {clash}}.",
+        "i" = "Excel compares sheet names ignoring case."
+      ),
+      call = call
+    )
+  }
 }
 
 check_field_keys <- function(keys, call = rlang::caller_env()) {

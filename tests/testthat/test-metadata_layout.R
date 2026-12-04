@@ -305,3 +305,59 @@ test_that("validate_metadata flags each empty required field", {
     "Descrição"
   )
 })
+
+# Argument checks ----
+
+test_that("create_metadata_sheet rejects a positional template sheet", {
+  path <- new_metadata_workbook("Antiga")
+  original <- unname(tools::md5sum(path))
+
+  expect_error(
+    create_metadata_sheet(path, "Nova", "Antiga"),
+    "template_sheet"
+  )
+  expect_identical(unname(tools::md5sum(path)), original)
+})
+
+test_that("update_metadata rejects updates without unique names", {
+  path <- new_metadata_workbook()
+  original <- unname(tools::md5sum(path))
+
+  bad <- list(
+    list("x"),
+    list(title = "x", "y"),
+    stats::setNames(list("x"), ""),
+    list(title = "x", title = "y")
+  )
+  for (updates in bad) {
+    expect_error(update_metadata(path, "Metadados", updates), "updates")
+  }
+  expect_identical(unname(tools::md5sum(path)), original)
+})
+
+test_that("create_metadata_workbook rejects names Excel cannot use", {
+  path <- withr::local_tempfile(fileext = ".xlsx")
+
+  expect_error(
+    create_metadata_workbook(path, c("ok", "Bad?")),
+    "Bad?",
+    fixed = TRUE
+  )
+  expect_error(
+    create_metadata_workbook(path, strrep("a", 32)),
+    strrep("a", 32)
+  )
+  expect_error(create_metadata_workbook(path, ""), "sheets")
+  expect_error(create_metadata_workbook(path, c("Old", "old")), "old")
+  expect_false(file.exists(path))
+})
+
+test_that("create_metadata_sheet rejects names Excel cannot use", {
+  path <- new_metadata_workbook("Old")
+  original <- unname(tools::md5sum(path))
+
+  expect_error(create_metadata_sheet(path, "Bad?"), "Bad?", fixed = TRUE)
+  expect_error(create_metadata_sheet(path, strrep("a", 32)), strrep("a", 32))
+  expect_error(create_metadata_sheet(path, "old"), "old")
+  expect_identical(unname(tools::md5sum(path)), original)
+})
