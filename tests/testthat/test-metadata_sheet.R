@@ -562,3 +562,41 @@ test_that("read_metadata lists every sheet in large workbooks", {
   expect_error(read_metadata(tmp), "sheet-21")
   expect_error(read_metadata(tmp, "bogus"), "sheet-21")
 })
+
+test_that("update_metadata keeps the value cell style", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  openxlsx2::wb_workbook()$
+    add_worksheet("Metadados")$
+    add_data(
+      x = data.frame(V1 = "s", V2 = "Título", V3 = "old"),
+      col_names = FALSE
+    )$
+    add_fill(dims = "C1", color = openxlsx2::wb_color("FFFF0000"))$
+    save(tmp)
+  style_before <- openxlsx2::wb_get_cell_style(openxlsx2::wb_load(tmp), 1, "C1")
+
+  update_metadata(tmp, "Metadados", list(title = "new"))
+
+  wb <- openxlsx2::wb_load(tmp)
+  expect_identical(openxlsx2::wb_get_cell_style(wb, 1, "C1"), style_before)
+  expect_match(wb$styles_mgr$styles$fills, "FFFF0000", all = FALSE)
+  expect_equal(read_metadata(tmp, "Metadados", "title")$title, "new")
+})
+
+test_that("update_metadata writes column C when column A is empty", {
+  tmp <- withr::local_tempfile(fileext = ".xlsx")
+  openxlsx2::wb_workbook()$
+    add_worksheet("Metadados")$
+    add_data(
+      x = data.frame(V2 = c("Título", "Autor"), V3 = c("old", "old")),
+      col_names = FALSE,
+      dims = "B1"
+    )$
+    save(tmp)
+
+  update_metadata(tmp, "Metadados", list(author = "new"))
+
+  values <- openxlsx2::read_xlsx(tmp, col_names = FALSE, start_col = 1)
+  expect_identical(values[[3]], c("old", "new"))
+  expect_identical(ncol(values), 3L)
+})

@@ -33,3 +33,55 @@ test_that("Excel sheet names remain unique after truncation", {
   suppressMessages(export_tables_to_excel(tables, path))
   expect_setequal(openxlsx::getSheetNames(path), sheets)
 })
+
+test_that("export_tables_to_excel sets fonts, header style, and widths", {
+  path <- withr::local_tempfile(fileext = ".xlsx")
+  tables <- list(
+    cars = data.frame(
+      a_long_column_name = c("x", "y"),
+      b = c(1, 2),
+      d = as.Date(c("2024-01-01", NA))
+    )
+  )
+  suppressMessages(export_tables_to_excel(
+    tables,
+    path,
+    font_name = "Arial",
+    font_size = 10,
+    header_font_size = 14
+  ))
+
+  wb <- openxlsx2::wb_load(path)
+  expect_identical(openxlsx2::wb_get_sheet_names(wb), c(cars = "cars"))
+  base_font <- openxlsx2::wb_get_base_font(wb)
+  expect_identical(base_font$name$val, "Arial")
+  expect_identical(base_font$size$val, "10")
+
+  cell_xf <- function(cell) {
+    id <- as.integer(openxlsx2::wb_get_cell_style(wb, "cars", cell))
+    wb$styles_mgr$styles$cellXfs[id + 1]
+  }
+  font_of <- function(cell) {
+    font_id <- as.integer(sub('.*fontId="([0-9]+)".*', "\\1", cell_xf(cell)))
+    wb$styles_mgr$styles$fonts[font_id + 1]
+  }
+  for (cell in c("A1", "B1", "C1")) {
+    expect_match(font_of(cell), "<b/>", fixed = TRUE)
+    expect_match(font_of(cell), '<sz val="14"/>', fixed = TRUE)
+    expect_match(font_of(cell), '<name val="Arial"/>', fixed = TRUE)
+  }
+  expect_no_match(font_of("A2"), "<b/>", fixed = TRUE)
+  expect_match(cell_xf("C2"), 'numFmtId="14"', fixed = TRUE)
+
+  cols <- wb$worksheets[[1]]$cols_attr
+  expect_length(cols, 3)
+  expect_true(all(grepl('customWidth="1"', cols, fixed = TRUE)))
+  widths <- as.numeric(sub('.*width="([0-9.]+)".*', "\\1", cols))
+  expect_identical(which.max(widths), 1L)
+
+  expect_identical(
+    openxlsx2::read_xlsx(path, "cars"),
+    tables$cars,
+    ignore_attr = TRUE
+  )
+})

@@ -33,6 +33,10 @@ test_that("XLSX export keeps columns, values, and overwrite behavior", {
   expect_identical(paths, path)
   expect_identical(names(openxlsx::loadWorkbook(path)), "Sheet1")
   expect_equal(openxlsx::readWorkbook(path, 1, detectDates = TRUE), dat)
+  # Missing values stay blank cells instead of Excel #N/A errors.
+  raw <- openxlsx2::read_xlsx(path, 1, na.strings = "")
+  expect_true(is.na(raw$value[2]))
+  expect_true(is.na(raw$date[2]))
 
   original <- unname(tools::md5sum(path))
   expect_warning(
