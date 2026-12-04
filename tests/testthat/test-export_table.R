@@ -31,8 +31,15 @@ test_that("XLSX export keeps columns, values, and overwrite behavior", {
 
   paths <- export_table(dat, "Example", out_dir, extension = "xlsx")
   expect_identical(paths, path)
-  expect_identical(names(openxlsx::loadWorkbook(path)), "Sheet1")
-  expect_equal(openxlsx::readWorkbook(path, 1, detectDates = TRUE), dat)
+  expect_identical(
+    unname(openxlsx2::wb_get_sheet_names(openxlsx2::wb_load(path))),
+    "Sheet1"
+  )
+  expect_equal(openxlsx2::read_xlsx(path, 1), dat, ignore_attr = TRUE)
+  # Missing values stay blank cells instead of Excel #N/A errors.
+  raw <- openxlsx2::read_xlsx(path, 1, na = "")
+  expect_true(is.na(raw$value[2]))
+  expect_true(is.na(raw$date[2]))
 
   original <- unname(tools::md5sum(path))
   expect_warning(
@@ -51,5 +58,23 @@ test_that("XLSX export keeps columns, values, and overwrite behavior", {
     overwrite = TRUE
   )
   expect_identical(replaced, path)
-  expect_equal(openxlsx::readWorkbook(path, 1), revised)
+  expect_equal(openxlsx2::read_xlsx(path, 1), revised, ignore_attr = TRUE)
+})
+
+test_that("XLSX export keeps integer64 digits, padded text, and seconds", {
+  skip_if_not_installed("bit64")
+  skip_if_not_installed("openxlsx")
+  out_dir <- withr::local_tempdir()
+  dat <- data.table::data.table(
+    id = bit64::as.integer64("1234567890123456789"),
+    label = "  padded  ",
+    time = as.POSIXct("2024-01-02 03:04:05", tz = "UTC")
+  )
+
+  path <- export_table(dat, "Example", out_dir, extension = "xlsx")
+
+  legacy <- openxlsx::read.xlsx(path, 1)
+  expect_identical(legacy$id, "1234567890123456789")
+  expect_identical(legacy$label, "  padded  ")
+  expect_identical(cell_numfmt(path, "Sheet1", "C2"), "yyyy/mm/dd hh:mm:ss")
 })

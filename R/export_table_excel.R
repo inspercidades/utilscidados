@@ -70,13 +70,11 @@ export_tables_to_excel <- function(
   cli::cli_alert_info("Font: {.val {font_name}} (size {.val {font_size}})")
 
   ## Workbook setup ----
-  wb <- openxlsx::createWorkbook()
-  openxlsx::modifyBaseFont(wb, fontSize = font_size, fontName = font_name)
-
-  header_style <- openxlsx::createStyle(
-    fontName = font_name,
-    fontSize = header_font_size,
-    textDecoration = "bold"
+  wb <- openxlsx2::wb_workbook()
+  wb <- openxlsx2::wb_set_base_font(
+    wb,
+    font_size = font_size,
+    font_name = font_name
   )
 
   ## Sheet names ----
@@ -110,20 +108,21 @@ export_tables_to_excel <- function(
 
     tryCatch(
       {
-        openxlsx::addWorksheet(wb, sheet_name)
-        openxlsx::writeData(wb, sheet_name, table_data)
+        wb <- openxlsx2::wb_add_worksheet(wb, sheet_name)
+        # Later calls target the new sheet, whose name openxlsx2 may clean.
+        wb <- add_table_data(wb, table_data)
         if (nrow(table_data) > 0 && ncol(table_data) > 0) {
-          openxlsx::addStyle(
+          cols <- seq_len(ncol(table_data))
+          wb <- openxlsx2::wb_add_font(
             wb,
-            sheet_name,
-            header_style,
-            rows = 1,
-            cols = seq_len(ncol(table_data))
+            dims = openxlsx2::wb_dims(rows = 1, cols = cols),
+            name = font_name,
+            size = header_font_size,
+            bold = TRUE
           )
-          openxlsx::setColWidths(
+          wb <- openxlsx2::wb_set_col_widths(
             wb,
-            sheet_name,
-            cols = seq_len(ncol(table_data)),
+            cols = cols,
             widths = "auto"
           )
         }
@@ -143,7 +142,7 @@ export_tables_to_excel <- function(
   cli::cli_alert_info("Saving Excel file...")
   tryCatch(
     {
-      openxlsx::saveWorkbook(wb, file_name, overwrite = overwrite)
+      openxlsx2::wb_save(wb, file_name, overwrite = overwrite)
       cli::cli_alert_success(
         "Excel file successfully saved as {.file {file_name}}"
       )
@@ -179,6 +178,13 @@ resolve_sheet_names <- function(tables) {
   }
 
   original <- sheet_names
+  sheet_names <- gsub("[\\[\\]:*?/\\\\]", "_", sheet_names, perl = TRUE)
+  sanitized <- which(sheet_names != original)
+  if (length(sanitized) > 0) {
+    cli::cli_alert_warning(
+      "Replaced characters Excel forbids in sheet names: {.val {original[sanitized]}} -> {.val {sheet_names[sanitized]}}"
+    )
+  }
   sheet_names <- ifelse(
     nchar(sheet_names) > 31,
     substr(sheet_names, 1, 31),
@@ -202,7 +208,8 @@ resolve_sheet_names <- function(tables) {
       "Duplicate sheet names detected after truncation - adding suffixes"
     )
     used <- character()
-    for (i in seq_along(sheet_names)) {
+    # Names with replaced characters take the suffixes; the rest keep input order.
+    for (i in order(seq_along(sheet_names) %in% sanitized)) {
       base <- sheet_names[i]
       candidate <- base
       suffix <- 1L

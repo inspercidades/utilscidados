@@ -24,7 +24,7 @@ Imports:
     data.table,
     dplyr,
     jsonlite,
-    openxlsx,
+    openxlsx2 (>= 1.31),
     rlang,
     sf (>= 1.0-8),
     sfarrow,
@@ -34,8 +34,10 @@ Imports:
     tidyr,
     utils
 Suggests:
+    bit64,
     knitr,
     mapboxapi,
+    openxlsx,
     rmapshaper,
     rmarkdown,
     testthat (>= 3.0.0),

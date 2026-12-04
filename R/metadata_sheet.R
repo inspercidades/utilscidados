@@ -31,6 +31,9 @@ field_map <- list(
   "temporal_coverage" = "Cobertura temporal"
 )
 
+# Text and error cells read as missing, as openxlsx did.
+metadata_na <- c("#N/A", "NA")
+
 #' Update metadata values in an existing metadata sheet
 #'
 #' Writes values (title, author, keywords, etc.) into column 3 of a
@@ -60,22 +63,26 @@ field_map <- list(
 #' )
 #' }
 update_metadata <- function(file_path, sheet_name, updates) {
-  wb <- openxlsx::loadWorkbook(file_path)
+  wb <- openxlsx2::wb_load(file_path)
   df <- update_metadata_workbook(wb, sheet_name, updates)
-  openxlsx::saveWorkbook(wb, file_path, overwrite = TRUE)
+  openxlsx2::wb_save(wb, file_path, overwrite = TRUE)
 
   cli::cli_inform("Updated {.val {sheet_name}} in {.file {file_path}}.")
   return(invisible(df))
 }
 
+# Modifies `wb` in place through its R6 methods and returns the sheet as read.
 update_metadata_workbook <- function(wb, sheet_name, updates) {
   # shortcut: templates must start on row 1; parse cell coordinates if leading blank rows are needed.
-  df <- openxlsx::readWorkbook(
+  df <- openxlsx2::wb_to_df(
     wb,
     sheet = sheet_name,
-    colNames = FALSE,
-    skipEmptyRows = FALSE,
-    skipEmptyCols = FALSE
+    col_names = FALSE,
+    skip_empty_rows = FALSE,
+    skip_empty_cols = FALSE,
+    start_col = 1,
+    detect_dates = FALSE,
+    na = metadata_na
   )
   changes <- list()
 
@@ -117,22 +124,25 @@ update_metadata_workbook <- function(wb, sheet_name, updates) {
   }
 
   for (change in changes) {
-    openxlsx::deleteData(
-      wb,
-      sheet = sheet_name,
-      cols = 3,
-      rows = change$rows,
-      gridExpand = TRUE
-    )
+    for (row in change$rows) {
+      # Clear the value only; merges, tables, and hyperlinks stay.
+      wb$clean_sheet(
+        sheet = sheet_name,
+        dims = openxlsx2::wb_dims(rows = row, cols = 3),
+        styles = FALSE,
+        merged_cells = FALSE,
+        hyperlinks = FALSE,
+        tables = FALSE
+      )
+    }
     for (i in seq_along(change$values)) {
       if (!is.na(change$values[i])) {
-        openxlsx::writeData(
-          wb,
+        wb$add_data(
           sheet = sheet_name,
           x = change$values[i],
-          startCol = 3,
-          startRow = change$rows[i],
-          colNames = FALSE
+          dims = openxlsx2::wb_dims(rows = change$rows[i], cols = 3),
+          col_names = FALSE,
+          inline_strings = FALSE
         )
       }
     }
@@ -164,7 +174,8 @@ update_metadata_workbook <- function(wb, sheet_name, updates) {
 #'               fields = c("title", "author"))
 #' }
 read_metadata <- function(file_path, sheet_name, fields = NULL) {
-  sheets <- openxlsx::getSheetNames(file_path)
+  wb <- openxlsx2::wb_load(file_path)
+  sheets <- unname(openxlsx2::wb_get_sheet_names(wb))
   sheet_list <- cli::cli_vec(sheets, list("vec-trunc" = Inf))
 
   if (missing(sheet_name)) {
@@ -202,7 +213,14 @@ read_metadata <- function(file_path, sheet_name, fields = NULL) {
     )
   }
 
-  df <- openxlsx::read.xlsx(file_path, sheet = sheet_name, colNames = FALSE)
+  df <- openxlsx2::wb_to_df(
+    wb,
+    sheet = sheet_name,
+    col_names = FALSE,
+    start_col = 1,
+    detect_dates = FALSE,
+    na = metadata_na
+  )
 
   if (is.null(fields)) {
     all_vals <- stats::setNames(df[, 3], df[, 2])
@@ -260,22 +278,22 @@ create_metadata_sheet <- function(
   template_sheet = "1-bilhetagem",
   initial_values = NULL
 ) {
-  wb <- openxlsx::loadWorkbook(file_path)
+  wb <- openxlsx2::wb_load(file_path)
 
-  if (new_sheet_name %in% names(wb)) {
+  if (new_sheet_name %in% openxlsx2::wb_get_sheet_names(wb)) {
     cli::cli_abort("Sheet {.val {new_sheet_name}} already exists.")
   }
 
-  openxlsx::cloneWorksheet(
+  wb <- openxlsx2::wb_clone_worksheet(
     wb,
-    sheetName = new_sheet_name,
-    clonedSheet = template_sheet
+    old = template_sheet,
+    new = new_sheet_name
   )
 
   if (!is.null(initial_values)) {
     update_metadata_workbook(wb, new_sheet_name, initial_values)
   }
-  openxlsx::saveWorkbook(wb, file_path, overwrite = TRUE)
+  openxlsx2::wb_save(wb, file_path, overwrite = TRUE)
 
   cli::cli_inform(
     "Created sheet {.val {new_sheet_name}} in {.file {file_path}}."

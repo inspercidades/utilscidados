@@ -31,7 +31,10 @@ TABLE_FORMATS <- list(
       }
     },
     writer = function(dat, path, overwrite) {
-      openxlsx::write.xlsx(dat, path, sheetName = "Sheet1")
+      openxlsx2::wb_workbook(theme = "Office 2013 - 2022 Theme") |>
+        openxlsx2::wb_add_worksheet("Sheet1") |>
+        add_table_data(dat) |>
+        openxlsx2::wb_save(path)
     }
   ),
   parquet = list(
