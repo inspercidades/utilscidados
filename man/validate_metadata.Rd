@@ -21,8 +21,9 @@ otherwise (invisibly).
 \description{
 Checks a generated Metadados sheet for:
 \itemize{
-\item Empty required fields (Autor, Produtor, Contato).
-\item Shall we have at least 3 keywords (Assunto)?
+\item Empty required fields, as listed in the sheet's
+Preenchimento column.
+\item Fewer than 3 keywords (Assunto).
 \item Leftover \code{[CONFIRMAR...]} / TODO-style placeholder markers.
 }
 }

@@ -30,7 +30,8 @@ with WGS84 GeoJSON output and consistent naming.
 \item \code{\link[=write_dataset_readme]{write_dataset_readme()}} - generate a bilingual README.txt skeleton
 \item \code{\link[=read_metadata]{read_metadata()}} / \code{\link[=update_metadata]{update_metadata()}} - read or write values in a
 Dataverse metadata workbook
-\item \code{\link[=create_metadata_sheet]{create_metadata_sheet()}} - clone a template sheet for a new dataset
+\item \code{\link[=create_metadata_workbook]{create_metadata_workbook()}} / \code{\link[=create_metadata_sheet]{create_metadata_sheet()}} - create a
+metadata workbook, or add a blank sheet for a new dataset
 \item \code{\link[=validate_metadata]{validate_metadata()}} - check a metadata sheet for missing fields or
 placeholder markers
 \item \code{\link[=check_spatial_crs]{check_spatial_crs()}} - check that shipped spatial files use the EPSG

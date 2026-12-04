@@ -11,10 +11,9 @@ update_metadata(file_path, sheet_name, updates)
 
 \item{sheet_name}{Sheet name within the workbook.}
 
-\item{updates}{A named list of values. Names must be keys from
-\code{field_map} (e.g. \code{"title"}, \code{"author"}).
-Values can be scalar character or a character vector for
-multi-row fields.}
+\item{updates}{A named list of values. Names are field keys such as
+\code{"title"}, \code{"author"}, or \code{"publication_url"}; an
+unknown key is an error that lists the valid ones.}
 }
 \value{
 Invisibly returns the modified data frame.
@@ -25,9 +24,8 @@ Dataverse metadata sheet, looking up the correct row by the field
 label in column 2.
 }
 \details{
-For multi-value fields (\code{subject}, \code{contact},
-\code{geographic_coverage}) a vector of values populates consecutive
-rows.
+Fields that span several rows, such as \code{subject} or
+\code{contact}, take a character vector with one value per row.
 }
 \examples{
 \dontrun{
