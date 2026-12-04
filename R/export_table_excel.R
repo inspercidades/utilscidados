@@ -208,8 +208,8 @@ resolve_sheet_names <- function(tables) {
       "Duplicate sheet names detected after truncation - adding suffixes"
     )
     used <- character()
-    # Unchanged names keep their spelling; altered names take the suffixes.
-    for (i in order(sheet_names != original)) {
+    # Names with replaced characters take the suffixes; the rest keep input order.
+    for (i in order(seq_along(sheet_names) %in% sanitized)) {
       base <- sheet_names[i]
       candidate <- base
       suffix <- 1L

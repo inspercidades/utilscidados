@@ -101,6 +101,23 @@ test_that("sanitized sheet names do not displace valid names", {
   expect_equal(openxlsx2::read_xlsx(path, "a_b")$value, 1)
 })
 
+test_that("truncation collisions keep input order", {
+  prefix <- strrep("a", 31)
+  tables <- list(
+    data.frame(value = 1),
+    data.frame(value = 2)
+  )
+  names(tables) <- c(paste0(prefix, "_long"), prefix)
+  path <- withr::local_tempfile(fileext = ".xlsx")
+  suppressMessages(export_tables_to_excel(tables, path))
+
+  expect_equal(openxlsx2::read_xlsx(path, prefix)$value, 1)
+  expect_equal(
+    openxlsx2::read_xlsx(path, paste0(strrep("a", 29), "_1"))$value,
+    2
+  )
+})
+
 test_that("export_tables_to_excel keeps integer64 digits, padded text, and seconds", {
   skip_if_not_installed("bit64")
   skip_if_not_installed("openxlsx")
