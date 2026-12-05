@@ -150,3 +150,13 @@ test_that("export_tables_to_excel aborts on tables above Excel's limits", {
   )
   expect_false(file.exists(path))
 })
+
+test_that("export_tables_to_excel names unnamed tables above the limits", {
+  tables <- list(small = data.frame(a = 1), data.frame(a = seq_len(1048576)))
+  expect_error(
+    suppressMessages(
+      export_tables_to_excel(tables, withr::local_tempfile(fileext = ".xlsx"))
+    ),
+    "table 2"
+  )
+})

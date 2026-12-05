@@ -132,7 +132,10 @@ export_table <- function(
   excel_issue <- if ("xlsx" %in% formats) excel_limit_issue(dat)
   if (!is.null(excel_issue)) {
     if ("xlsx" %in% extension) {
-      cli::cli_abort("Cannot write xlsx: {excel_issue}.")
+      cli::cli_abort(c(
+        "Cannot write xlsx: {excel_issue}.",
+        i = "Drop {.val xlsx} from {.arg extension} or split the table."
+      ))
     }
     cli::cli_warn("Skipped xlsx: {excel_issue}.")
     formats <- setdiff(formats, "xlsx")

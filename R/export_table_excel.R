@@ -70,7 +70,8 @@ export_tables_to_excel <- function(
     logical(1)
   )
   if (any(too_big)) {
-    labels <- names(tables) %||% as.character(seq_along(tables))
+    labels <- names(tables) %||% character(length(tables))
+    labels[!nzchar(labels)] <- paste("table", which(!nzchar(labels)))
     cli::cli_abort(c(
       "Tables exceed Excel's limit of 1,048,575 data rows and 16,384 columns: {.val {labels[too_big]}}.",
       i = "Split them or export them with {.fn export_table} in another format."

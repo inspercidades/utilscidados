@@ -105,10 +105,28 @@ test_that("XLSX above Excel's limits aborts when requested explicitly", {
   expect_length(list.files(out_dir), 0)
 })
 
-test_that("XLSX at Excel's row limit is written", {
+test_that("XLSX at Excel's limits is written in full", {
   out_dir <- withr::local_tempdir()
-  edge <- data.frame(a = seq_len(1048575))
+  tall <- data.frame(a = seq_len(1048575))
+  wide <- as.data.frame(matrix(seq_len(16384), nrow = 1))
 
-  path <- suppressMessages(export_table(edge, "edge", out_dir, "xlsx"))
-  expect_true(file.exists(path))
+  tall_path <- suppressMessages(export_table(tall, "tall", out_dir, "xlsx"))
+  wide_path <- suppressMessages(export_table(wide, "wide", out_dir, "xlsx"))
+
+  last_row <- openxlsx2::wb_to_df(
+    tall_path,
+    dims = "A1048576",
+    col_names = FALSE
+  )
+  last_col <- openxlsx2::wb_to_df(wide_path, dims = "XFD2", col_names = FALSE)
+  expect_equal(last_row[[1]], 1048575)
+  expect_equal(last_col[[1]], 16384)
+})
+
+test_that("explicit XLSX errors tell the caller how to recover", {
+  big <- data.frame(a = seq_len(1048576))
+  expect_error(
+    export_table(big, "big", withr::local_tempdir(), "xlsx"),
+    "extension"
+  )
 })
