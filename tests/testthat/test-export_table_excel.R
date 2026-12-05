@@ -136,3 +136,27 @@ test_that("export_tables_to_excel keeps integer64 digits, padded text, and secon
   expect_identical(legacy$label, "  padded  ")
   expect_identical(cell_numfmt(path, "data", "C2"), "yyyy/mm/dd hh:mm:ss")
 })
+
+test_that("export_tables_to_excel aborts on tables above Excel's limits", {
+  path <- withr::local_tempfile(fileext = ".xlsx")
+  tables <- list(
+    small = data.frame(a = 1),
+    big = data.frame(a = seq_len(1048576))
+  )
+
+  expect_error(
+    suppressMessages(export_tables_to_excel(tables, path)),
+    "big"
+  )
+  expect_false(file.exists(path))
+})
+
+test_that("export_tables_to_excel names unnamed tables above the limits", {
+  tables <- list(small = data.frame(a = 1), data.frame(a = seq_len(1048576)))
+  expect_error(
+    suppressMessages(
+      export_tables_to_excel(tables, withr::local_tempfile(fileext = ".xlsx"))
+    ),
+    "table 2"
+  )
+})

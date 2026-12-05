@@ -42,8 +42,10 @@ file name.
 }
 \details{
 For data frames above 2 million rows, CSV output is gzip-compressed
-and gets a \code{.csv.gz} extension. XLSX output above the Excel row
-limit (~1,048,576) emits a warning but still attempts to write.
+and gets a \code{.csv.gz} extension. Excel sheets hold at most 1,048,575
+data rows and 16,384 columns. Above either limit, \code{export_table()}
+aborts if \code{"xlsx"} was requested by name, and otherwise skips the
+xlsx file with a warning and writes the other formats.
 }
 \examples{
 \dontrun{
