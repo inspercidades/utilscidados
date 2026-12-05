@@ -53,6 +53,11 @@
 
 ## Bug fixes
 
+* Fixed `export_table()` and `export_tables_to_excel()` writing xlsx
+  files above Excel's limit of 1,048,575 data rows and 16,384 columns.
+  `export_table()` now skips the xlsx file with a warning when it comes
+  from `"all"` or `"dataverse"`, and aborts when `"xlsx"` is requested by
+  name. `export_tables_to_excel()` aborts before writing (#42).
 * Fixed `read_metadata()` reading the wrong column when column A is
   empty (#41).
 * Fixed `read_metadata()` raising an opaque error for an unknown sheet

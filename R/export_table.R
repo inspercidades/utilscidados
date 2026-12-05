@@ -23,13 +23,6 @@ TABLE_FORMATS <- list(
     ext = ".xlsx",
     label = "xlsx",
     dataverse = TRUE,
-    pre = function(dat) {
-      if (nrow(dat) > 1e6) {
-        cli::cli_alert_danger(
-          "The dataset exceeds 1 million rows; consider an alternate format due to Excel's row limit."
-        )
-      }
-    },
     writer = function(dat, path, overwrite) {
       openxlsx2::wb_workbook(theme = "Office 2013 - 2022 Theme") |>
         openxlsx2::wb_add_worksheet("Sheet1") |>
@@ -81,8 +74,10 @@ TABLE_FORMATS <- list(
 #'
 #' @details
 #' For data frames above 2 million rows, CSV output is gzip-compressed
-#' and gets a `.csv.gz` extension. XLSX output above the Excel row
-#' limit (~1,048,576) emits a warning but still attempts to write.
+#' and gets a `.csv.gz` extension. Excel sheets hold at most 1,048,575
+#' data rows and 16,384 columns. Above either limit, `export_table()`
+#' aborts if `"xlsx"` was requested by name, and otherwise skips the
+#' xlsx file with a warning and writes the other formats.
 #'
 #' @return Invisibly returns a character vector of paths to successfully
 #'   exported files.
@@ -134,6 +129,15 @@ export_table <- function(
   out_dir <- resolve_out_dir(out_dir)
 
   formats <- resolve_formats(extension, TABLE_FORMATS)
+  excel_issue <- if ("xlsx" %in% formats) excel_limit_issue(dat)
+  if (!is.null(excel_issue)) {
+    if ("xlsx" %in% extension) {
+      cli::cli_abort("Cannot write xlsx: {excel_issue}.")
+    }
+    cli::cli_warn("Skipped xlsx: {excel_issue}.")
+    formats <- setdiff(formats, "xlsx")
+  }
+
   exported_files <- character()
   for (fmt in formats) {
     written <- write_via_spec(

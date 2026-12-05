@@ -101,10 +101,6 @@ write_via_spec <- function(spec, dat, out_dir, clean_name, overwrite) {
     spec$path_fn(dat, out_dir, clean_name)
   }
 
-  if (!is.null(spec$pre)) {
-    spec$pre(dat)
-  }
-
   if (file.exists(path) && !overwrite) {
     cli::cli_warn(paste0(
       "{spec$label} file already exists: {.file {basename(path)}}. ",
@@ -187,4 +183,30 @@ add_table_data <- function(wb, x) {
   old <- options(openxlsx2.datetimeFormat = "yyyy/mm/dd hh:mm:ss")
   on.exit(options(old), add = TRUE)
   openxlsx2::wb_add_data(wb, x = x, na = NULL, inline_strings = FALSE)
+}
+
+# Excel limits ----
+
+#' Describe why a table does not fit in an Excel sheet
+#'
+#' Excel sheets hold 1,048,576 rows (one is the header) and 16,384
+#' columns.
+#' @return `NULL` when `dat` fits, otherwise a sentence fragment.
+#' @keywords internal
+#' @noRd
+excel_limit_issue <- function(dat) {
+  n_rows <- nrow(dat)
+  n_cols <- ncol(dat)
+  if (n_rows <= 1048575 && n_cols <= 16384) {
+    return(NULL)
+  }
+  count <- function(n, unit) {
+    paste(format(n, big.mark = ","), if (n == 1) unit else paste0(unit, "s"))
+  }
+  paste0(
+    count(n_rows, "row"),
+    " and ",
+    count(n_cols, "column"),
+    " exceed Excel's limit of 1,048,575 data rows and 16,384 columns"
+  )
 }
