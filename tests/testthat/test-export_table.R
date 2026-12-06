@@ -78,3 +78,55 @@ test_that("XLSX export keeps integer64 digits, padded text, and seconds", {
   expect_identical(legacy$label, "  padded  ")
   expect_identical(cell_numfmt(path, "Sheet1", "C2"), "yyyy/mm/dd hh:mm:ss")
 })
+
+test_that("XLSX above Excel's limits is skipped from presets", {
+  out_dir <- withr::local_tempdir()
+  big <- data.frame(a = seq_len(1048576))
+
+  expect_warning(
+    paths <- suppressMessages(export_table(big, "big", out_dir, "dataverse")),
+    "1,048,576 rows"
+  )
+  expect_false(file.exists(file.path(out_dir, "big.xlsx")))
+  expect_true(all(file.exists(paths)))
+  expect_setequal(basename(paths), c("big.csv", "big.parquet"))
+})
+
+test_that("XLSX above Excel's limits aborts when requested explicitly", {
+  out_dir <- withr::local_tempdir()
+  big <- data.frame(a = seq_len(1048576))
+  wide <- as.data.frame(matrix(1L, nrow = 1, ncol = 16385))
+
+  expect_error(
+    export_table(big, "big", out_dir, c("csv", "xlsx")),
+    "1,048,576 rows"
+  )
+  expect_error(export_table(wide, "wide", out_dir, "xlsx"), "16,385 columns")
+  expect_length(list.files(out_dir), 0)
+})
+
+test_that("XLSX at Excel's limits is written in full", {
+  out_dir <- withr::local_tempdir()
+  tall <- data.frame(a = seq_len(1048575))
+  wide <- as.data.frame(matrix(seq_len(16384), nrow = 1))
+
+  tall_path <- suppressMessages(export_table(tall, "tall", out_dir, "xlsx"))
+  wide_path <- suppressMessages(export_table(wide, "wide", out_dir, "xlsx"))
+
+  last_row <- openxlsx2::wb_to_df(
+    tall_path,
+    dims = "A1048576",
+    col_names = FALSE
+  )
+  last_col <- openxlsx2::wb_to_df(wide_path, dims = "XFD2", col_names = FALSE)
+  expect_equal(last_row[[1]], 1048575)
+  expect_equal(last_col[[1]], 16384)
+})
+
+test_that("explicit XLSX errors tell the caller how to recover", {
+  big <- data.frame(a = seq_len(1048576))
+  expect_error(
+    export_table(big, "big", withr::local_tempdir(), "xlsx"),
+    "extension"
+  )
+})
