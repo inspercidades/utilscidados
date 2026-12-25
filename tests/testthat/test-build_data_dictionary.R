@@ -483,6 +483,7 @@ test_that("a dictionary of several tables exports to csv and xlsx", {
 test_that("build_data_dictionary() rejects lists it cannot label", {
   tables <- local_tables()
 
+  expect_error(build_data_dictionary("x"), "named list")
   expect_error(build_data_dictionary(list()), "named list")
   expect_error(build_data_dictionary(unname(tables)), "named list")
   expect_error(
