@@ -12,6 +12,9 @@ TABLE_FORMATS <- list(
       file.path(out_dir, paste0(clean_name, ext))
     },
     writer = function(dat, path, overwrite) {
+      if (ncol(dat) == 0) {
+        cli::cli_abort("A table without columns cannot be written as csv.")
+      }
       if (endsWith(path, ".gz")) {
         data.table::fwrite(dat, path, compress = "gzip")
       } else {
@@ -78,6 +81,10 @@ TABLE_FORMATS <- list(
 #' data rows and 16,384 columns. Above either limit, `export_table()`
 #' aborts if `"xlsx"` was requested by name, and otherwise skips the
 #' xlsx file with a warning and writes the other formats.
+#'
+#' If a format fails to write, `export_table()` aborts and removes that
+#' format's file, including a file it was replacing. Formats written before
+#' the failure are kept.
 #'
 #' @return Invisibly returns a character vector of paths to successfully
 #'   exported files.

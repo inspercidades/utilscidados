@@ -46,7 +46,6 @@ SHP_FORMATS <- list(
   shp = list(
     label = "Shapefile",
     dataverse = TRUE,
-    strict = TRUE,
     path_fn = function(shp, out_dir, clean_name) {
       file.path(out_dir, clean_name, paste0(clean_name, ".shp"))
     },
@@ -67,9 +66,6 @@ SHP_FORMATS <- list(
     },
     enumerate = function(path) {
       return(list_shapefile_parts(path))
-    },
-    cleanup = function(path) {
-      unlink(list_shapefile_parts(path))
     }
   ),
   geoparquet = list(
@@ -111,9 +107,10 @@ SHP_FORMATS <- list(
 #'   Use `build_data_dictionary(short_names = TRUE)` to record both names
 #'   in the data dictionary.
 #' * After writing, the Shapefile's feature and field counts are checked
-#'   against `shp`. A failed or incomplete Shapefile raises an error and
-#'   its partial files are removed. Failures in the other formats only
-#'   warn.
+#'   against `shp`.
+#' * If a format fails to write, or the Shapefile is incomplete, the
+#'   function aborts and removes that format's files, including a file it
+#'   was replacing. Formats written before the failure are kept.
 #' * GeoParquet is written via [sfarrow::st_write_parquet()].
 #'
 #' @return Invisibly returns a character vector of paths to successfully
