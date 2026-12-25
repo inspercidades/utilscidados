@@ -7,6 +7,11 @@
   used to warn and return fewer paths, except for Shapefile. Skipping xlsx
   above Excel's limits still only warns (#46).
 
+## New features
+
+* Added `export_geopackage()`, which writes a named list of `sf` objects
+  as layers of one GeoPackage (#47).
+
 # utilscidados 0.2.0
 
 ## Breaking changes

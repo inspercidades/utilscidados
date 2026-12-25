@@ -32,6 +32,7 @@ dataset we export, document, and publish follows the same rules.
 |----|----|
 | `export_table()` | Write a data frame to csv, xlsx, parquet, rds and/or feather |
 | `export_shapefile()` | Write an `sf` object to geojson, gpkg, shp and/or geoparquet |
+| `export_geopackage()` | Write a named list of `sf` objects as layers of one gpkg |
 | `export_tables_to_excel()` | Write a named list of data frames to a multi-sheet xlsx file |
 | `mapbox_upload()` | Upload an `sf` object to Mapbox Studio (GeoPortal) as a tileset |
 | `build_data_dictionary()` | Build a column-level data dictionary for a dataset |
@@ -45,8 +46,8 @@ dataset we export, document, and publish follows the same rules.
 
 The exporters share a few rules.
 
-- `export_table()`, `export_shapefile()`, and `mapbox_upload()` sanitize
-  the file name.
+- `export_table()`, `export_shapefile()`, `export_geopackage()`, and
+  `mapbox_upload()` sanitize the file name.
 - Table and spatial exporters create `out_dir` if needed and skip
   existing files unless `overwrite = TRUE`. The Excel workbook and
   README writers stop instead.
