@@ -135,8 +135,9 @@ write_via_spec <- function(
     },
     error = function(e) {
       partial <- if (is.null(spec$enumerate)) path else spec$enumerate(path)
-      unlink(partial, expand = FALSE)
-      kept <- partial[file.exists(partial)]
+      partial <- partial[file.exists(partial)]
+      # Unlike unlink(), file.remove() never expands wildcards in the path.
+      kept <- partial[!suppressWarnings(file.remove(partial))]
       cli::cli_abort(
         c(
           "Failed to export {spec$label}: {.file {basename(path)}}.",
