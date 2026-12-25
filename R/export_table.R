@@ -79,6 +79,10 @@ TABLE_FORMATS <- list(
 #' aborts if `"xlsx"` was requested by name, and otherwise skips the
 #' xlsx file with a warning and writes the other formats.
 #'
+#' If a format fails to write, `export_table()` aborts and removes that
+#' format's file, including a file it was replacing. Formats written before
+#' the failure are kept.
+#'
 #' @return Invisibly returns a character vector of paths to successfully
 #'   exported files.
 #'

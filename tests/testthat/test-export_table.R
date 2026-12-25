@@ -130,3 +130,23 @@ test_that("explicit XLSX errors tell the caller how to recover", {
     "extension"
   )
 })
+
+test_that("export_table() aborts when a requested format fails to write", {
+  out_dir <- withr::local_tempdir()
+  # Parquet has no complex type, so arrow cannot write this column.
+  dat <- data.frame(id = 1:2, z = c(1i, 2i))
+
+  expect_error(
+    suppressMessages(
+      export_table(dat, "tab", out_dir, extension = c("csv", "parquet"))
+    ),
+    "Failed to export parquet"
+  )
+  expect_error(
+    suppressMessages(
+      export_table(dat, "tab", out_dir, "dataverse", overwrite = TRUE)
+    ),
+    "Failed to export parquet"
+  )
+  expect_setequal(list.files(out_dir), c("tab.csv", "tab.xlsx"))
+})

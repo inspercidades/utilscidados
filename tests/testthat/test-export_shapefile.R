@@ -213,6 +213,37 @@ test_that("a failed shapefile write removes only shapefile components", {
   expect_setequal(list.files(shp_dir), basename(unrelated))
 })
 
+test_that("export_shapefile() aborts when a requested format fails to write", {
+  out_dir <- withr::local_tempdir()
+  # GeoJSON needs a reprojection, which fails without a CRS.
+  no_crs <- sf::st_set_crs(local_long_names_sf(), NA)
+
+  expect_error(
+    suppressMessages(
+      export_shapefile(no_crs, "pontos", out_dir, extension = "geojson")
+    ),
+    "Failed to export GeoJSON"
+  )
+  expect_length(list.files(out_dir), 0)
+})
+
+test_that("a failed write leaves no partial or stale file behind", {
+  out_dir <- withr::local_tempdir()
+  dat <- local_long_names_sf()
+  path <- suppressMessages(export_shapefile(dat, "pontos", out_dir, "gpkg"))
+  expect_true(file.exists(path))
+
+  # GeoPackage uses `fid` as the primary key, so repeated values fail.
+  dat$fid <- 7L
+  expect_error(
+    suppressWarnings(suppressMessages(
+      export_shapefile(dat, "pontos", out_dir, "gpkg", overwrite = TRUE)
+    )),
+    "Failed to export GeoPackage"
+  )
+  expect_false(file.exists(path))
+})
+
 test_that("check_shapefile() flags a shapefile with missing rows", {
   out_dir <- withr::local_tempdir()
   dat <- local_long_names_sf()
