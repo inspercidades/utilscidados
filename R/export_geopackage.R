@@ -9,20 +9,26 @@ GPKG_LAYERS_SPEC <- list(
   ext = ".gpkg",
   label = "GeoPackage",
   writer = function(dat, path, overwrite) {
-    unlink(path)
+    # GDAL can keep a failed file locked on Windows, where it could not be
+    # removed, so only a complete file reaches the output directory.
+    tmp <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(tmp), add = TRUE)
     for (layer in names(dat)) {
       # GDAL would turn a source column named fid into the primary key.
       has_fid <- "fid" %in% tolower(names(dat[[layer]]))
       sf::st_write(
         dat[[layer]],
-        path,
+        tmp,
         layer = layer,
         layer_options = if (has_fid) "FID=gpkg_fid",
         append = TRUE,
         quiet = TRUE
       )
     }
-    check_gpkg_layers(path, dat)
+    check_gpkg_layers(tmp, dat)
+    if (!file.copy(tmp, path, overwrite = TRUE)) {
+      cli::cli_abort("Could not write to {.path {dirname(path)}}.")
+    }
   }
 )
 

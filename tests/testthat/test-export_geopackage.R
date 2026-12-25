@@ -89,11 +89,14 @@ test_that("export_geopackage() keeps a source column named fid", {
 test_that("export_geopackage() aborts and removes the file when a layer fails", {
   out_dir <- withr::local_tempdir()
   layers <- local_network()
+  suppressMessages(export_geopackage(layers, "rede", out_dir))
   # GeoPackage names its geometry column `geom` and would drop this attribute.
   layers[[2]]$geom <- c("x", "y")
 
   expect_error(
-    suppressMessages(export_geopackage(layers, "rede", out_dir)),
+    suppressMessages(
+      export_geopackage(layers, "rede", out_dir, overwrite = TRUE)
+    ),
     "Failed to export GeoPackage"
   )
   expect_length(list.files(out_dir), 0)
