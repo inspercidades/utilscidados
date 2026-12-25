@@ -1,3 +1,11 @@
+# utilscidados (development version)
+
+## New features
+
+* Added support for a named list of tables in `build_data_dictionary()`.
+  It returns one dictionary with a `tabela` column, and `tbl_description`
+  accepts a `table_name` column to tell the tables apart (#49).
+
 # utilscidados 0.2.0
 
 ## Breaking changes

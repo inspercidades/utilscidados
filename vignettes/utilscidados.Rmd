@@ -159,6 +159,24 @@ in published documentation (`Nome da Coluna`, `Tipo da Coluna`,
 objects. For `sf`, the geometry column gets one row with its geometry
 type and CRS.
 
+For a dataset with several tables, pass a named list to get one
+dictionary with a `tabela` column. Add a `table_name` column to the
+descriptions to say which table each row describes:
+
+```{r}
+descs <- tibble::tibble(
+  table_name = c("iris", "mtcars"),
+  col_names = c("Species", "mpg"),
+  description = c("Iris species", "Miles per gallon")
+)
+
+dictionary <- build_data_dictionary(
+  list(iris = iris, mtcars = mtcars),
+  tbl_description = descs
+)
+export_table(dictionary, "dicionario", out, extension = c("csv", "xlsx"))
+```
+
 When you ship more than one table, build a small index too:
 
 ```{r}

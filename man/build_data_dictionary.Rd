@@ -8,12 +8,15 @@ build_data_dictionary(dat, tbl_description = NULL, short_names = FALSE)
 }
 \arguments{
 \item{dat}{A \code{data.frame}, \code{tibble}, or \code{sf} object. If \code{sf}, the
-geometry column gets one row describing its geometry type and CRS.}
+geometry column gets one row describing its geometry type and CRS. For
+a dataset with several tables, a named list of these objects.}
 
 \item{tbl_description}{Optional \code{data.frame} with columns
 \code{col_names} (character) and \code{description} (character) giving manual
 descriptions for each column. Columns not listed receive an \code{NA}
-description.}
+description. When \code{dat} is a list, an optional \code{table_name} column says
+which table each row describes. Without it, the descriptions apply to
+every table.}
 
 \item{short_names}{Logical. If \code{TRUE}, adds a \verb{Nome no Shapefile}
 column with the name each column gets in a Shapefile written by
@@ -23,6 +26,7 @@ to \code{FALSE}.}
 \value{
 A tibble with columns:
 \itemize{
+\item \code{tabela} - table name, only when \code{dat} is a list
 \item \verb{Nome da Coluna} - column name
 \item \verb{Nome no Shapefile} - column name in the Shapefile, only when
 \code{short_names = TRUE}; \code{"-"} for the geometry column
@@ -50,5 +54,22 @@ descs <- tibble::tibble(
   description = c("Sepal length in cm", "Iris species")
 )
 build_data_dictionary(iris, tbl_description = descs)
+
+# One dictionary for a dataset with several tables
+descs <- tibble::tibble(
+  table_name = c("flowers", "cars"),
+  col_names = c("Species", "mpg"),
+  description = c("Iris species", "Miles per gallon")
+)
+dictionary <- build_data_dictionary(
+  list(flowers = iris, cars = mtcars),
+  tbl_description = descs
+)
+export_table(
+  dictionary,
+  "dicionario",
+  out_dir = tempdir(),
+  extension = c("csv", "xlsx")
+)
 }
 }
