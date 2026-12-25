@@ -43,6 +43,8 @@ GIS tools can open it.
 \itemize{
 \item Coordinates are in WGS84 (EPSG:4326), whatever the CRS of \code{shp}.
 Empty geometries get missing coordinates.
+\item The coordinates of \code{shp} are read in longitude, latitude order, as \code{sf}
+reads them from files, whatever \code{\link[sf:st_crs]{sf::st_axis_order()}} says.
 \item The function aborts if a non-empty geometry is not a \code{POINT}, which
 includes \code{MULTIPOINT}, if a point has no valid location in EPSG:4326,
 or if \code{shp} already has a \code{longitude} or \code{latitude} column.

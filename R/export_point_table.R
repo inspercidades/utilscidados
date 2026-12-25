@@ -15,6 +15,8 @@
 #' @details
 #' * Coordinates are in WGS84 (EPSG:4326), whatever the CRS of `shp`.
 #'   Empty geometries get missing coordinates.
+#' * The coordinates of `shp` are read in longitude, latitude order, as `sf`
+#'   reads them from files, whatever [sf::st_axis_order()] says.
 #' * The function aborts if a non-empty geometry is not a `POINT`, which
 #'   includes `MULTIPOINT`, if a point has no valid location in EPSG:4326,
 #'   or if `shp` already has a `longitude` or `latitude` column.
@@ -112,8 +114,10 @@ point_layer_to_table <- function(shp, call = rlang::caller_env()) {
     )
   }
 
-  # OGC:CRS84 is EPSG:4326 with longitude first, whatever st_axis_order() says.
-  geom <- sf::st_transform(geom[!is_empty], "OGC:CRS84")
+  # sf stores longitude first, but swaps the axes here with st_axis_order(TRUE).
+  old_axis_order <- sf::st_axis_order(FALSE)
+  on.exit(sf::st_axis_order(old_axis_order), add = TRUE)
+  geom <- sf::st_transform(geom[!is_empty], 4326)
   coords <- matrix(NA_real_, nrow(shp), 2)
   if (length(geom) > 0) {
     coords[!is_empty, ] <- sf::st_coordinates(geom)[, c("X", "Y")]

@@ -102,16 +102,22 @@ test_that("export_point_table() accepts empty geometries of any type", {
 })
 
 test_that("export_point_table() writes longitude first for any axis order", {
-  projected <- local_points(31984)[1, ]
-  old <- sf::st_axis_order(TRUE)
-  withr::defer(sf::st_axis_order(old))
+  # SIRGAS 2000 (4674) and WGS84 (4326) define latitude first; UTM does not.
+  layers <- lapply(c(4326, 4674, 31984), function(crs) local_points(crs)[1, ])
 
-  path <- suppressMessages(
-    export_point_table(projected, "p", withr::local_tempdir(), "csv")
-  )
-  csv <- utils::read.csv(path)
-  expect_equal(csv$longitude, -38.5, tolerance = 1e-6)
-  expect_equal(csv$latitude, -3.7, tolerance = 1e-6)
+  for (axis_order in c(FALSE, TRUE)) {
+    old <- sf::st_axis_order(axis_order)
+    withr::defer(sf::st_axis_order(old))
+    for (points in layers) {
+      path <- suppressMessages(
+        export_point_table(points, "p", withr::local_tempdir(), "csv")
+      )
+      csv <- utils::read.csv(path)
+      expect_equal(csv$longitude, -38.5, tolerance = 1e-6)
+      expect_equal(csv$latitude, -3.7, tolerance = 1e-6)
+    }
+    expect_identical(sf::st_axis_order(), axis_order)
+  }
 })
 
 test_that("export_point_table() exports a layer without rows", {
