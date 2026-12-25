@@ -47,8 +47,9 @@ GPKG_LAYERS_SPEC <- list(
 #'   against `layers`. If a layer fails to write, is incomplete, or raises
 #'   a warning while it is written, the function aborts and removes the
 #'   file, including a file it was replacing.
-#' * A file that is open in another program, such as QGIS, is not replaced.
-#'   The function aborts and keeps it.
+#' * An existing file with a SQLite `-wal` or `-journal` file next to it is
+#'   not replaced, and the function aborts. QGIS keeps a `-wal` file while a
+#'   GeoPackage is open. Close the file in other programs before exporting.
 #'
 #' @return Invisibly returns the path to the exported file, or a
 #'   zero-length character vector when an existing file is skipped.
@@ -103,7 +104,7 @@ export_geopackage <- function(
   if (overwrite && any(file.exists(paste0(path, c("-wal", "-journal"))))) {
     cli::cli_abort(c(
       "Cannot replace {.file {path}}, which is open in another program.",
-      i = "Close it there. If it is not open, delete its {.file -wal} or {.file -journal} file."
+      i = "Close it there. After a crash, open and close it once so that SQLite can recover it."
     ))
   }
 

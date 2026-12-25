@@ -41,8 +41,9 @@ layer already has a column with that name.
 against \code{layers}. If a layer fails to write, is incomplete, or raises
 a warning while it is written, the function aborts and removes the
 file, including a file it was replacing.
-\item A file that is open in another program, such as QGIS, is not replaced.
-The function aborts and keeps it.
+\item An existing file with a SQLite \code{-wal} or \code{-journal} file next to it is
+not replaced, and the function aborts. QGIS keeps a \code{-wal} file while a
+GeoPackage is open. Close the file in other programs before exporting.
 }
 }
 \examples{
