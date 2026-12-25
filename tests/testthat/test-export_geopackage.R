@@ -125,3 +125,22 @@ test_that("export_geopackage() validates its input before writing", {
   expect_error(export_geopackage(layers, out_dir = out_dir), "file_name")
   expect_false(dir.exists(out_dir))
 })
+
+test_that("check_gpkg_layers() names layers with missing rows or columns", {
+  layers <- local_network()
+  path <- suppressMessages(
+    export_geopackage(layers, "rede", withr::local_tempdir())
+  )
+  expect_no_error(utilscidados:::check_gpkg_layers(path, layers))
+
+  longer <- layers
+  longer[[1]] <- rbind(layers[[1]], layers[[1]])
+  expect_error(utilscidados:::check_gpkg_layers(path, longer), "paraciclos")
+
+  wider <- layers
+  wider[[2]]$extra <- 1
+  expect_error(utilscidados:::check_gpkg_layers(path, wider), "Trechos de via")
+
+  absent <- c(layers, list(ausente = layers[[1]]))
+  expect_error(utilscidados:::check_gpkg_layers(path, absent), "ausente")
+})
