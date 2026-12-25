@@ -1,3 +1,10 @@
+# utilscidados (development version)
+
+## New features
+
+* Added `export_point_table()`, which writes a point layer to csv and xlsx
+  with `longitude` and `latitude` columns in EPSG:4326 (#48).
+
 # utilscidados 0.2.0
 
 ## Breaking changes
