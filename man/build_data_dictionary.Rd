@@ -16,7 +16,7 @@ a dataset with several tables, a named list of these objects.}
 descriptions for each column. Columns not listed receive an \code{NA}
 description. When \code{dat} is a list, an optional \code{table_name} column says
 which table each row describes. Without it, the descriptions apply to
-every table.}
+every table. Any other column is ignored when \code{dat} is a list.}
 
 \item{short_names}{Logical. If \code{TRUE}, adds a \verb{Nome no Shapefile}
 column with the name each column gets in a Shapefile written by

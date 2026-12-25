@@ -452,6 +452,26 @@ test_that("descriptions without table_name apply to every table", {
   expect_identical(doc[["Descrição"]][is_id], c("Código.", "Código."))
 })
 
+test_that("extra description columns do not change a stacked dictionary", {
+  tables <- local_tables()
+  descs <- data.frame(
+    table_name = "viagens",
+    col_names = "id",
+    description = "Código da viagem"
+  )
+  extra <- cbind(descs, tabela = "outra", valores = "x", nota = "y")
+
+  expect_equal(
+    build_data_dictionary(tables, extra),
+    build_data_dictionary(tables, descs)
+  )
+  # The same holds for descriptions shared by every table.
+  expect_equal(
+    build_data_dictionary(tables, extra[-1]),
+    build_data_dictionary(tables, descs[-1])
+  )
+})
+
 test_that("short_names applies to each table in a list", {
   tables <- list(
     a = data.frame(valor_venal_2020 = 1, valor_venal_2021 = 2),

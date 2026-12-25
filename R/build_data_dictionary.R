@@ -15,7 +15,7 @@
 #'   descriptions for each column. Columns not listed receive an `NA`
 #'   description. When `dat` is a list, an optional `table_name` column says
 #'   which table each row describes. Without it, the descriptions apply to
-#'   every table.
+#'   every table. Any other column is ignored when `dat` is a list.
 #' @param short_names Logical. If `TRUE`, adds a `Nome no Shapefile`
 #'   column with the name each column gets in a Shapefile written by
 #'   [export_shapefile()], as returned by [make_short_names()]. Defaults
@@ -237,14 +237,15 @@ build_tables_dictionary <- function(
 
   docs <- lapply(names(tables), function(name) {
     descriptions <- tbl_description
-    if (is.data.frame(descriptions) && "table_name" %in% names(descriptions)) {
+    if (is.data.frame(descriptions)) {
       descriptions <- as.data.frame(descriptions)
-      is_current <- descriptions$table_name %in% name
-      descriptions <- descriptions[
-        is_current,
-        setdiff(names(descriptions), "table_name"),
-        drop = FALSE
-      ]
+      if ("table_name" %in% names(descriptions)) {
+        is_current <- descriptions$table_name %in% name
+        descriptions <- descriptions[is_current, , drop = FALSE]
+      }
+      # Other columns could clash with the names of the dictionary columns.
+      keep <- intersect(c("col_names", "description"), names(descriptions))
+      descriptions <- descriptions[keep]
     }
     return(build_data_dictionary(tables[[name]], descriptions, short_names))
   })
