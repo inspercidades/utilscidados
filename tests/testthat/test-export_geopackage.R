@@ -84,6 +84,66 @@ test_that("export_geopackage() keeps a source column named fid", {
   )
   parking <- sf::st_read(path, "paraciclos", quiet = TRUE)
   expect_equal(parking$fid, c(7L, 7L, 1L))
+
+  # The replacement key must not take the name of another source column.
+  layers$paraciclos$GPKG_FID <- c(5L, 5L, 5L)
+  path <- suppressMessages(
+    export_geopackage(layers, "rede", withr::local_tempdir())
+  )
+  parking <- sf::st_read(path, "paraciclos", quiet = TRUE)
+  expect_equal(parking$fid, c(7L, 7L, 1L))
+  expect_equal(parking$GPKG_FID, c(5L, 5L, 5L))
+})
+
+test_that("export_geopackage() aborts when values would change", {
+  skip_if_not_installed("bit64")
+  out_dir <- withr::local_tempdir()
+  layers <- local_network()
+
+  # Census tract codes fit in a double; larger integers do not.
+  tracts <- c("355030801000001", "355030801000002", "355030801000003")
+  layers$paraciclos$id <- bit64::as.integer64(tracts)
+  path <- suppressMessages(export_geopackage(layers, "ok", out_dir))
+  parking <- sf::st_read(path, "paraciclos", quiet = TRUE)
+  expect_identical(format(parking$id, scientific = FALSE), tracts)
+
+  layers$paraciclos$id <- bit64::as.integer64("9007199254740993")
+  expect_error(
+    suppressWarnings(suppressMessages(
+      export_geopackage(layers, "big", out_dir)
+    )),
+    "Failed to export GeoPackage"
+  )
+  expect_identical(list.files(out_dir), "ok.gpkg")
+})
+
+test_that("export_geopackage() aborts when GDAL reports a problem", {
+  out_dir <- withr::local_tempdir()
+  # GeoPackage stores the spatial index of layer `a` as `rtree_a_geom`.
+  layers <- stats::setNames(local_network(), c("rtree_a_geom", "a"))
+
+  expect_error(
+    suppressWarnings(suppressMessages(
+      export_geopackage(layers, "rede", out_dir)
+    )),
+    "Failed to export GeoPackage"
+  )
+  expect_length(list.files(out_dir), 0)
+})
+
+test_that("export_geopackage() does not replace a file open elsewhere", {
+  out_dir <- withr::local_tempdir()
+  layers <- local_network()
+  path <- suppressMessages(export_geopackage(layers, "rede", out_dir))
+  # QGIS keeps this file next to a GeoPackage while it is open.
+  file.create(paste0(path, "-wal"))
+  before <- unname(tools::md5sum(path))
+
+  expect_error(
+    export_geopackage(layers["paraciclos"], "rede", out_dir, overwrite = TRUE),
+    "open in another program"
+  )
+  expect_identical(unname(tools::md5sum(path)), before)
 })
 
 test_that("export_geopackage() aborts and removes the file when a layer fails", {
@@ -123,6 +183,12 @@ test_that("export_geopackage() validates its input before writing", {
   )
   expect_error(export_geopackage(layers, "...", out_dir), "file_name")
   expect_error(export_geopackage(layers, out_dir = out_dir), "file_name")
+  for (bad in list(1L, NA, c(TRUE, FALSE))) {
+    expect_error(
+      export_geopackage(layers, "rede", out_dir, overwrite = bad),
+      "overwrite"
+    )
+  }
   expect_false(dir.exists(out_dir))
 })
 

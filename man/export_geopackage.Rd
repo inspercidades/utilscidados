@@ -35,11 +35,14 @@ formats.
 \item Each layer keeps its own CRS, which is reported after the export. Use
 \code{\link[=check_spatial_crs]{check_spatial_crs()}} to check every layer against one EPSG code.
 \item A source column named \code{fid} is kept as a regular column. The primary
-key of that layer is then named \code{gpkg_fid}.
+key of that layer is then named \code{gpkg_fid}, or a variant of it if the
+layer already has a column with that name.
 \item After writing, the feature and field counts of every layer are checked
-against \code{layers}. If a layer fails to write or is incomplete, the
-function aborts and removes the file, including a file it was
-replacing.
+against \code{layers}. If a layer fails to write, is incomplete, or raises
+a warning while it is written, the function aborts and removes the
+file, including a file it was replacing.
+\item A file that is open in another program, such as QGIS, is not replaced.
+The function aborts and keeps it.
 }
 }
 \examples{

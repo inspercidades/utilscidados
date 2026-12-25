@@ -14,16 +14,7 @@ GPKG_LAYERS_SPEC <- list(
     tmp <- tempfile(fileext = ".gpkg")
     on.exit(unlink(tmp), add = TRUE)
     for (layer in names(dat)) {
-      # GDAL would turn a source column named fid into the primary key.
-      has_fid <- "fid" %in% tolower(names(dat[[layer]]))
-      sf::st_write(
-        dat[[layer]],
-        tmp,
-        layer = layer,
-        layer_options = if (has_fid) "FID=gpkg_fid",
-        append = TRUE,
-        quiet = TRUE
-      )
+      write_gpkg_layer(dat[[layer]], tmp, layer)
     }
     check_gpkg_layers(tmp, dat)
     if (!file.copy(tmp, path, overwrite = TRUE)) {
@@ -50,11 +41,14 @@ GPKG_LAYERS_SPEC <- list(
 #' * Each layer keeps its own CRS, which is reported after the export. Use
 #'   [check_spatial_crs()] to check every layer against one EPSG code.
 #' * A source column named `fid` is kept as a regular column. The primary
-#'   key of that layer is then named `gpkg_fid`.
+#'   key of that layer is then named `gpkg_fid`, or a variant of it if the
+#'   layer already has a column with that name.
 #' * After writing, the feature and field counts of every layer are checked
-#'   against `layers`. If a layer fails to write or is incomplete, the
-#'   function aborts and removes the file, including a file it was
-#'   replacing.
+#'   against `layers`. If a layer fails to write, is incomplete, or raises
+#'   a warning while it is written, the function aborts and removes the
+#'   file, including a file it was replacing.
+#' * A file that is open in another program, such as QGIS, is not replaced.
+#'   The function aborts and keeps it.
 #'
 #' @return Invisibly returns the path to the exported file, or a
 #'   zero-length character vector when an existing file is skipped.
@@ -94,11 +88,24 @@ export_geopackage <- function(
       "Argument {.arg file_name} must be a single character string."
     )
   }
+  if (!rlang::is_bool(overwrite)) {
+    cli::cli_abort("{.arg overwrite} must be TRUE or FALSE.")
+  }
   clean_name <- clean_file_name(file_name)
   if (is.na(clean_name) || !nzchar(clean_name)) {
     cli::cli_abort("Argument {.arg file_name} must contain a letter or number.")
   }
   out_dir <- resolve_out_dir(out_dir)
+
+  # SQLite keeps these files while a GeoPackage is open. Replacing the
+  # GeoPackage next to them would corrupt it.
+  path <- file.path(out_dir, paste0(clean_name, ".gpkg"))
+  if (overwrite && any(file.exists(paste0(path, c("-wal", "-journal"))))) {
+    cli::cli_abort(c(
+      "Cannot replace {.file {path}}, which is open in another program.",
+      i = "Close it there. If it is not open, delete its {.file -wal} or {.file -journal} file."
+    ))
+  }
 
   exported <- write_via_spec(
     GPKG_LAYERS_SPEC,
@@ -119,6 +126,44 @@ export_geopackage <- function(
 }
 
 # Internal helpers ----
+
+#' Add one layer to a GeoPackage
+#'
+#' Aborts on any warning, because sf and GDAL only warn when they drop a
+#' column, round a large integer or cannot create the spatial index.
+#'
+#' @param shp An `sf` object.
+#' @param path Path to the `.gpkg` file.
+#' @param layer Name of the layer.
+#' @keywords internal
+#' @noRd
+write_gpkg_layer <- function(shp, path, layer) {
+  # GDAL would turn a source column named fid into the primary key.
+  columns <- tolower(names(shp))
+  key <- utils::tail(make.unique(c(columns, "gpkg_fid"), sep = "_"), 1)
+
+  problem <- NULL
+  withCallingHandlers(
+    sf::st_write(
+      shp,
+      path,
+      layer = layer,
+      layer_options = if ("fid" %in% columns) paste0("FID=", key),
+      append = TRUE,
+      quiet = TRUE
+    ),
+    warning = function(w) {
+      problem <<- w
+    }
+  )
+  if (!is.null(problem)) {
+    cli::cli_abort(
+      "Layer {.val {layer}} was not written in full.",
+      parent = problem
+    )
+  }
+  return(invisible(path))
+}
 
 #' Check that a written GeoPackage holds every layer, feature and field
 #'
