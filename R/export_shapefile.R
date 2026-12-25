@@ -66,9 +66,6 @@ SHP_FORMATS <- list(
     },
     enumerate = function(path) {
       return(list_shapefile_parts(path))
-    },
-    cleanup = function(path) {
-      unlink(list_shapefile_parts(path))
     }
   ),
   geoparquet = list(
