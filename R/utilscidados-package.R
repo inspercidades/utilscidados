@@ -13,6 +13,8 @@
 #' * [export_table()] - write a data frame to csv / xlsx / parquet / rds / feather
 #' * [export_shapefile()] - write an `sf` object to geojson / gpkg / shp / geoparquet
 #' * [export_tables_to_excel()] - write a list of data frames to a multi-sheet xlsx
+#' * [export_point_table()] - write a point layer as a table with longitude
+#'   and latitude
 #' * [mapbox_upload()] - upload an `sf` object to Mapbox Studio as a tileset
 #' * [build_data_dictionary()] - build a column-level data dictionary
 #' * [build_file_index()] - build an index of file/table names

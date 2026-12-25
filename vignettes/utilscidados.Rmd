@@ -97,6 +97,16 @@ mapbox_upload(
 )
 ```
 
+## Exporting point layers as tables
+
+Point layers also ship as csv and xlsx, so readers without GIS tools can
+open them. `export_point_table()` replaces the geometry with `longitude`
+and `latitude` columns in EPSG:4326:
+
+```{r}
+export_point_table(sf::st_centroid(nc), "nc_centroids", out_dir = out)
+```
+
 ## File name sanitizing
 
 `export_table()`, `export_shapefile()`, and `mapbox_upload()` all
