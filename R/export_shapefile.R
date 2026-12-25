@@ -29,7 +29,6 @@ SHP_FORMATS <- list(
   geojson = list(
     ext = ".geojson",
     label = "GeoJSON",
-    dataverse = TRUE,
     writer = function(shp, path, overwrite) {
       wgs_shp <- sf::st_transform(shp, crs = 4326)
       sf::st_write(wgs_shp, path, quiet = TRUE, delete_dsn = overwrite)
@@ -45,7 +44,6 @@ SHP_FORMATS <- list(
   ),
   shp = list(
     label = "Shapefile",
-    dataverse = TRUE,
     strict = TRUE,
     path_fn = function(shp, out_dir, clean_name) {
       file.path(out_dir, clean_name, paste0(clean_name, ".shp"))
@@ -94,7 +92,8 @@ SHP_FORMATS <- list(
 #'   to the current working directory; created if it does not exist.
 #' @param extension Character vector of format(s) to export. Valid:
 #'   * `"all"` (default): geojson, gpkg, shp, geoparquet
-#'   * `"dataverse"`: geojson, gpkg, shp, geoparquet
+#'   * `"dataverse"`: gpkg, geoparquet (the Dataverse standard for spatial
+#'     layers)
 #'   * One or more of: `"geojson"`, `"gpkg"`, `"shp"`,
 #'     `"geoparquet"` (or `"parquet"` as a synonym)
 #' @param overwrite Logical. If `TRUE`, existing files are replaced. If

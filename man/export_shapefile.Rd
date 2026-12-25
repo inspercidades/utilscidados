@@ -24,7 +24,8 @@ to the current working directory; created if it does not exist.}
 \item{extension}{Character vector of format(s) to export. Valid:
 \itemize{
 \item \code{"all"} (default): geojson, gpkg, shp, geoparquet
-\item \code{"dataverse"}: geojson, gpkg, shp, geoparquet
+\item \code{"dataverse"}: gpkg, geoparquet (the Dataverse standard for spatial
+layers)
 \item One or more of: \code{"geojson"}, \code{"gpkg"}, \code{"shp"},
 \code{"geoparquet"} (or \code{"parquet"} as a synonym)
 }}

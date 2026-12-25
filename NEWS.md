@@ -1,3 +1,12 @@
+# utilscidados (development version)
+
+## Breaking changes
+
+* Changed `export_shapefile(extension = "dataverse")` to write only
+  GeoPackage and GeoParquet, the current Dataverse standard for spatial
+  layers. It used to write GeoJSON and Shapefile too. Request them by name
+  or use `extension = "all"` (#45).
+
 # utilscidados 0.2.0
 
 ## Breaking changes
