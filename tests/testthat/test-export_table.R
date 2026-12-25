@@ -183,6 +183,30 @@ test_that("a failed export only removes files from its own directory", {
   expect_false(file.exists(file.path(target, "tab.parquet")))
 })
 
+test_that("a failed export removes its file from a home directory path", {
+  skip_on_os("windows")
+  home <- withr::local_tempdir()
+  withr::local_envvar(HOME = home)
+  skip_if(path.expand("~") != home, "HOME does not set the home directory")
+  # A directory literally named `~` must not be mistaken for the home one.
+  withr::local_dir(withr::local_tempdir())
+  dir.create(file.path(".", "~", "out"), recursive = TRUE)
+  unrelated <- file.path(".", "~", "out", "tab.parquet")
+  file.create(unrelated)
+  suppressMessages(
+    export_table(data.frame(id = 1), "tab", "~/out", "parquet")
+  )
+
+  expect_error(
+    suppressMessages(
+      export_table(data.frame(z = 1i), "tab", "~/out", "parquet", TRUE)
+    ),
+    "Failed to export parquet"
+  )
+  expect_false(file.exists(file.path(home, "out", "tab.parquet")))
+  expect_true(file.exists(unrelated))
+})
+
 test_that("a failed export says when its file could not be removed", {
   skip_on_os("windows")
   out_dir <- withr::local_tempdir()
