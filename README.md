@@ -34,7 +34,7 @@ dataset we export, document, and publish follows the same rules.
 | `export_shapefile()` | Write an `sf` object to geojson, gpkg, shp and/or geoparquet |
 | `export_tables_to_excel()` | Write a named list of data frames to a multi-sheet xlsx file |
 | `mapbox_upload()` | Upload an `sf` object to Mapbox Studio (GeoPortal) as a tileset |
-| `build_data_dictionary()` | Build a column-level data dictionary for a dataset |
+| `build_data_dictionary()` | Build a column-level data dictionary for one or more tables |
 | `build_file_index()` | Build an index mapping file names to table/sheet names |
 | `write_dataset_readme()` | Generate a bilingual (EN/PT) README.txt skeleton |
 | `read_metadata()` | Read field values from a Dataverse metadata workbook |
