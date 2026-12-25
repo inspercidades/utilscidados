@@ -69,6 +69,9 @@ nc <- sf::st_read(system.file("shape/nc.shp", package = "sf"))
 export_shapefile(nc, "north_carolina", out_dir = out, extension = "dataverse")
 ```
 
+`extension = "dataverse"` writes GeoPackage and GeoParquet. Request
+GeoJSON and Shapefile by name, or use `extension = "all"`.
+
 It handles CRS and files as follows.
 
 * GeoJSON is reprojected to WGS84 (EPSG:4326).

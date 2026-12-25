@@ -59,9 +59,9 @@ The exporters share a few rules.
 * Table and spatial exporters create `out_dir` if needed and skip
   existing files unless `overwrite = TRUE`. The Excel workbook and
   README writers stop instead.
-* `extension = "dataverse"` writes only the formats Dataverse accepts:
-  csv, xlsx, and parquet for tables; geojson, gpkg, shp, and geoparquet
-  for spatial data.
+* `extension = "dataverse"` writes only the Dataverse standard formats:
+  csv, xlsx, and parquet for tables; gpkg and geoparquet for spatial
+  data.
 
 ## Examples
 

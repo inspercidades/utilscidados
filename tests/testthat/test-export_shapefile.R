@@ -119,6 +119,32 @@ test_that("shapefile export does not rename columns in other formats", {
   ))
 })
 
+test_that("the dataverse preset writes only GeoPackage and GeoParquet", {
+  out_dir <- withr::local_tempdir()
+  dat <- local_long_names_sf()
+
+  paths <- suppressWarnings(suppressMessages(
+    export_shapefile(dat, "pontos", out_dir, extension = "dataverse")
+  ))
+
+  expect_setequal(basename(paths), c("pontos.gpkg", "pontos.parquet"))
+  expect_setequal(list.files(out_dir), c("pontos.gpkg", "pontos.parquet"))
+})
+
+test_that("GeoJSON can be added to the dataverse preset by name", {
+  out_dir <- withr::local_tempdir()
+  dat <- local_long_names_sf()
+
+  suppressWarnings(suppressMessages(
+    export_shapefile(dat, "pontos", out_dir, c("dataverse", "geojson"))
+  ))
+
+  expect_setequal(
+    list.files(out_dir),
+    c("pontos.geojson", "pontos.gpkg", "pontos.parquet")
+  )
+})
+
 test_that("spatial formats report and retain their actual CRS", {
   out_dir <- withr::local_tempdir()
   dat <- sf::st_transform(local_long_names_sf(), 3857)
