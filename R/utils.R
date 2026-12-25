@@ -87,8 +87,7 @@ resolve_formats <- function(extension, registry) {
 #'
 #' Builds the path (via `spec$path_fn` if present), runs `spec$pre`, then
 #' calls `spec$writer` with overwrite protection. When the writer fails,
-#' removes the file, or runs `spec$cleanup` for formats with several files,
-#' and aborts.
+#' removes the file, or every file listed by `spec$enumerate`, and aborts.
 #'
 #' @return Character vector of paths actually written (length 0 when an
 #'   existing file is skipped).
@@ -108,6 +107,12 @@ write_via_spec <- function(
     spec$path_fn(dat, out_dir, clean_name)
   }
 
+  if (dir.exists(path)) {
+    cli::cli_abort(
+      "Cannot write {spec$label}: {.path {path}} is a directory.",
+      call = call
+    )
+  }
   if (file.exists(path) && !overwrite) {
     cli::cli_warn(paste0(
       "{spec$label} file already exists: {.file {basename(path)}}. ",
@@ -129,13 +134,16 @@ write_via_spec <- function(
       written
     },
     error = function(e) {
-      if (is.null(spec$cleanup)) {
-        unlink(path)
-      } else {
-        spec$cleanup(path)
-      }
+      partial <- if (is.null(spec$enumerate)) path else spec$enumerate(path)
+      unlink(partial, expand = FALSE)
+      kept <- partial[file.exists(partial)]
       cli::cli_abort(
-        "Failed to export {spec$label}: {.file {basename(path)}}.",
+        c(
+          "Failed to export {spec$label}: {.file {basename(path)}}.",
+          x = if (length(kept) > 0) {
+            "Could not remove {.file {kept}}. Delete {cli::qty(kept)}{?it/them} before using the folder."
+          }
+        ),
         parent = e,
         call = call
       )

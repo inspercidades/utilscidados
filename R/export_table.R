@@ -12,6 +12,9 @@ TABLE_FORMATS <- list(
       file.path(out_dir, paste0(clean_name, ext))
     },
     writer = function(dat, path, overwrite) {
+      if (ncol(dat) == 0) {
+        cli::cli_abort("A table without columns cannot be written as csv.")
+      }
       if (endsWith(path, ".gz")) {
         data.table::fwrite(dat, path, compress = "gzip")
       } else {

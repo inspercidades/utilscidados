@@ -218,12 +218,14 @@ test_that("export_shapefile() aborts when a requested format fails to write", {
   # GeoJSON needs a reprojection, which fails without a CRS.
   no_crs <- sf::st_set_crs(local_long_names_sf(), NA)
 
-  expect_error(
+  error <- expect_error(
     suppressMessages(
       export_shapefile(no_crs, "pontos", out_dir, extension = "geojson")
     ),
     "Failed to export GeoJSON"
   )
+  expect_identical(as.character(conditionCall(error))[1], "export_shapefile")
+  expect_match(conditionMessage(error$parent), "crs")
   expect_length(list.files(out_dir), 0)
 })
 
