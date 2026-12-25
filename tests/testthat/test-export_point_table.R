@@ -101,6 +101,40 @@ test_that("export_point_table() accepts empty geometries of any type", {
   expect_equal(utils::read.csv(path)$latitude, c(-3.7, -3.6, NA))
 })
 
+test_that("export_point_table() writes longitude first for any axis order", {
+  projected <- local_points(31984)[1, ]
+  old <- sf::st_axis_order(TRUE)
+  withr::defer(sf::st_axis_order(old))
+
+  path <- suppressMessages(
+    export_point_table(projected, "p", withr::local_tempdir(), "csv")
+  )
+  csv <- utils::read.csv(path)
+  expect_equal(csv$longitude, -38.5, tolerance = 1e-6)
+  expect_equal(csv$latitude, -3.7, tolerance = 1e-6)
+})
+
+test_that("export_point_table() exports a layer without rows", {
+  path <- suppressMessages(
+    export_point_table(local_points()[0, ], "p", withr::local_tempdir(), "csv")
+  )
+  csv <- utils::read.csv(path)
+  expect_equal(nrow(csv), 0)
+  expect_identical(names(csv), c("id", "nome", "longitude", "latitude"))
+})
+
+test_that("export_point_table() aborts on impossible coordinates", {
+  out_dir <- withr::local_tempdir()
+  bad_points <- list(c(Inf, -3.7), c(-38.5, 97), c(500, -3.7))
+
+  for (xy in bad_points) {
+    points <- local_points()[1, ]
+    sf::st_geometry(points) <- sf::st_sfc(sf::st_point(xy), crs = 4326)
+    expect_error(export_point_table(points, "p", out_dir, "csv"), "EPSG:4326")
+  }
+  expect_length(list.files(out_dir), 0)
+})
+
 test_that("export_point_table() aborts on layers it cannot convert", {
   out_dir <- file.path(withr::local_tempdir(), "new-output")
   points <- local_points()

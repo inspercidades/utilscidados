@@ -15,8 +15,9 @@
 #' @details
 #' * Coordinates are in WGS84 (EPSG:4326), whatever the CRS of `shp`.
 #'   Empty geometries get missing coordinates.
-#' * The function aborts if `shp` has other geometry types, including
-#'   `MULTIPOINT`, or already has a `longitude` or `latitude` column.
+#' * The function aborts if a non-empty geometry is not a `POINT`, which
+#'   includes `MULTIPOINT`, if a point has no valid location in EPSG:4326,
+#'   or if `shp` already has a `longitude` or `latitude` column.
 #' * Parquet is not offered because the file would have the same name as
 #'   the GeoParquet written by [export_shapefile()].
 #' * Above Excel's limits, `"dataverse"` skips the xlsx file with a
@@ -111,23 +112,28 @@ point_layer_to_table <- function(shp, call = rlang::caller_env()) {
     )
   }
 
-  geom <- sf::st_transform(geom[!is_empty], 4326)
-  if (any(sf::st_is_empty(geom))) {
+  # OGC:CRS84 is EPSG:4326 with longitude first, whatever st_axis_order() says.
+  geom <- sf::st_transform(geom[!is_empty], "OGC:CRS84")
+  coords <- matrix(NA_real_, nrow(shp), 2)
+  if (length(geom) > 0) {
+    coords[!is_empty, ] <- sf::st_coordinates(geom)[, c("X", "Y")]
+  }
+  is_valid <- is.finite(coords[, 1]) &
+    is.finite(coords[, 2]) &
+    abs(coords[, 1]) <= 180 &
+    abs(coords[, 2]) <= 90
+  if (!all(is_valid[!is_empty])) {
     cli::cli_abort(
       c(
-        "Some points in {.arg shp} cannot be converted to EPSG:4326.",
-        i = "Check the CRS and the coordinates of the layer."
+        "Some points in {.arg shp} have no valid location in EPSG:4326.",
+        i = "Check the CRS and the coordinates of the layer.",
+        i = "Drop unused Z or M values with {.fn sf::st_zm}."
       ),
       call = call
     )
   }
 
-  dat$longitude <- NA_real_
-  dat$latitude <- NA_real_
-  if (length(geom) > 0) {
-    coords <- sf::st_coordinates(geom)
-    dat$longitude[!is_empty] <- coords[, "X"]
-    dat$latitude[!is_empty] <- coords[, "Y"]
-  }
+  dat$longitude <- coords[, 1]
+  dat$latitude <- coords[, 2]
   return(dat)
 }

@@ -43,8 +43,9 @@ GIS tools can open it.
 \itemize{
 \item Coordinates are in WGS84 (EPSG:4326), whatever the CRS of \code{shp}.
 Empty geometries get missing coordinates.
-\item The function aborts if \code{shp} has other geometry types, including
-\code{MULTIPOINT}, or already has a \code{longitude} or \code{latitude} column.
+\item The function aborts if a non-empty geometry is not a \code{POINT}, which
+includes \code{MULTIPOINT}, if a point has no valid location in EPSG:4326,
+or if \code{shp} already has a \code{longitude} or \code{latitude} column.
 \item Parquet is not offered because the file would have the same name as
 the GeoParquet written by \code{\link[=export_shapefile]{export_shapefile()}}.
 \item Above Excel's limits, \code{"dataverse"} skips the xlsx file with a
