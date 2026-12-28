@@ -86,21 +86,33 @@ resolve_formats <- function(extension, registry) {
 #' Write one format from a registry spec
 #'
 #' Builds the path (via `spec$path_fn` if present), runs `spec$pre`, then
-#' calls `spec$writer` with overwrite protection. When the
-#' writer fails, `spec$cleanup` (if present) removes partial output, and
-#' `spec$strict = TRUE` turns the warning into an error.
+#' calls `spec$writer` with overwrite protection. When the writer fails,
+#' removes the file, or every file listed by `spec$enumerate`, and aborts.
 #'
-#' @return Character vector of paths actually written (length 0 on
-#'   skip or failure).
+#' @return Character vector of paths actually written (length 0 when an
+#'   existing file is skipped).
 #' @keywords internal
 #' @noRd
-write_via_spec <- function(spec, dat, out_dir, clean_name, overwrite) {
+write_via_spec <- function(
+  spec,
+  dat,
+  out_dir,
+  clean_name,
+  overwrite,
+  call = rlang::caller_env()
+) {
   path <- if (is.null(spec$path_fn)) {
     file.path(out_dir, paste0(clean_name, spec$ext))
   } else {
     spec$path_fn(dat, out_dir, clean_name)
   }
 
+  if (dir.exists(path)) {
+    cli::cli_abort(
+      "Cannot write {spec$label}: {.path {path}} is a directory.",
+      call = call
+    )
+  }
   if (file.exists(path) && !overwrite) {
     cli::cli_warn(paste0(
       "{spec$label} file already exists: {.file {basename(path)}}. ",
@@ -122,17 +134,20 @@ write_via_spec <- function(spec, dat, out_dir, clean_name, overwrite) {
       written
     },
     error = function(e) {
-      if (!is.null(spec$cleanup)) {
-        spec$cleanup(path)
-      }
-      if (isTRUE(spec$strict)) {
-        cli::cli_abort(
-          "Failed to export {spec$label}; partial files were removed.",
-          parent = e
-        )
-      }
-      cli::cli_warn("Failed to export {spec$label}: {e$message}")
-      character(0)
+      partial <- if (is.null(spec$enumerate)) path else spec$enumerate(path)
+      partial <- partial[file.exists(partial)]
+      # Unlike unlink(), file.remove() never expands wildcards in the path.
+      kept <- partial[!suppressWarnings(file.remove(partial))]
+      cli::cli_abort(
+        c(
+          "Failed to export {spec$label}: {.file {basename(path)}}.",
+          x = if (length(kept) > 0) {
+            "Could not remove {.file {kept}}. Delete {cli::qty(kept)}{?it/them} before using the folder."
+          }
+        ),
+        parent = e,
+        call = call
+      )
     }
   ))
 }

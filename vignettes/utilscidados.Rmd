@@ -55,8 +55,9 @@ export_table(
 parquet).
 
 CSV output is gzip-compressed for data frames above 2 million rows
-(file extension becomes `.csv.gz`). XLSX output above the Excel row
-limit still attempts to write, but emits a warning.
+(file extension becomes `.csv.gz`). Above Excel's row or column limit,
+the `"all"` and `"dataverse"` presets skip the xlsx file with a warning.
+If a format fails to write, the function stops with an error.
 
 ## Exporting a spatial dataset
 
