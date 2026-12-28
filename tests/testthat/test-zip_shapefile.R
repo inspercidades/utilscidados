@@ -59,8 +59,37 @@ test_that("zip_shapefile() replaces an archive from an earlier run", {
   expect_equal(nrow(sf::st_read(paste0("/vsizip/", path), quiet = TRUE)), 2)
 })
 
-test_that("zip_shapefile() keeps the Shapefile when the archive is bad", {
+test_that("zip_shapefile() replaces a link without touching its target", {
+  skip_on_os("windows")
   out_dir <- withr::local_tempdir()
+  target <- withr::local_tempfile(lines = "a,b")
+  file.symlink(target, file.path(out_dir, "pontos.zip"))
+  local_shapefile(out_dir)
+
+  suppressMessages(zip_shapefile(out_dir, "pontos"))
+
+  expect_identical(readLines(target), "a,b")
+  expect_identical(list.files(out_dir), "pontos.zip")
+})
+
+test_that("zip_shapefile() ignores a layer whose name differs in case", {
+  out_dir <- withr::local_tempdir()
+  local_shapefile(out_dir)
+  shp_dir <- file.path(out_dir, "pontos")
+  skip_if(file.exists(file.path(shp_dir, "PONTOS.shp")), "Case-insensitive")
+  other <- c("Pontos.shp", "Pontos.shx", "Pontos.dbf")
+  file.create(file.path(shp_dir, other))
+
+  path <- suppressMessages(zip_shapefile(out_dir, "pontos"))
+
+  expect_setequal(list.files(shp_dir), other)
+  expect_false(any(other %in% utils::unzip(path, list = TRUE)$Name))
+})
+
+test_that("zip_shapefile() keeps the old files when the archive is bad", {
+  out_dir <- withr::local_tempdir()
+  old_zip <- file.path(out_dir, "pontos.zip")
+  writeLines("old", old_zip)
   local_shapefile(out_dir)
   shp_dir <- file.path(out_dir, "pontos")
   parts <- list.files(shp_dir)
@@ -80,11 +109,13 @@ test_that("zip_shapefile() keeps the Shapefile when the archive is bad", {
   )
   for (bad_zip in bad_zips) {
     local_mocked_bindings(zip = bad_zip, .package = "zip")
-    expect_error(
+    error <- expect_error(
       suppressMessages(zip_shapefile(out_dir, "pontos")),
-      "Failed to export ZIP"
+      "Failed to zip"
     )
-    expect_identical(list.files(out_dir), "pontos")
+    expect_identical(as.character(conditionCall(error))[1], "zip_shapefile")
+    expect_identical(list.files(out_dir), c("pontos", "pontos.zip"))
+    expect_identical(readLines(old_zip), "old")
     expect_identical(list.files(shp_dir), parts)
   }
 })

@@ -25,10 +25,10 @@ files.
 \itemize{
 \item The archive holds only the Shapefile's own files, such as \code{.shp},
 \code{.shx}, \code{.dbf}, \code{.prj} and \code{.cpg}, without a folder.
-\item An existing archive with the same name is replaced.
 \item The archive is extracted to a temporary directory and compared with the
-original files. If they differ, the function aborts, removes the
-archive and keeps the loose files.
+original files. If they differ, the function aborts and keeps the loose
+files and any earlier archive.
+\item An existing archive with the same name is replaced after that test.
 \item Other files in the Shapefile's folder are neither zipped nor removed.
 The folder is removed only when nothing else is left in it.
 }

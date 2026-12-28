@@ -1,19 +1,5 @@
 # zip_shapefile ----
 
-#' Format specification for `zip_shapefile()`
-#'
-#' `dat` is the vector of paths to the Shapefile components.
-#' @keywords internal
-#' @noRd
-SHP_ZIP_SPEC <- list(
-  ext = ".zip",
-  label = "ZIP",
-  writer = function(dat, path, overwrite) {
-    zip::zip(path, files = dat, mode = "cherry-pick")
-    check_shapefile_zip(path, dat)
-  }
-)
-
 #' Zip an Exported Shapefile
 #'
 #' Packs the Shapefile written by [export_shapefile()] into
@@ -28,10 +14,10 @@ SHP_ZIP_SPEC <- list(
 #' @details
 #' * The archive holds only the Shapefile's own files, such as `.shp`,
 #'   `.shx`, `.dbf`, `.prj` and `.cpg`, without a folder.
-#' * An existing archive with the same name is replaced.
 #' * The archive is extracted to a temporary directory and compared with the
-#'   original files. If they differ, the function aborts, removes the
-#'   archive and keeps the loose files.
+#'   original files. If they differ, the function aborts and keeps the loose
+#'   files and any earlier archive.
+#' * An existing archive with the same name is replaced after that test.
 #' * Other files in the Shapefile's folder are neither zipped nor removed.
 #'   The folder is removed only when nothing else is left in it.
 #'
@@ -64,6 +50,8 @@ zip_shapefile <- function(out_dir, file_name) {
   parts <- list_shapefile_parts(
     file.path(shp_dir, paste0(clean_name, ".shp"))
   )
+  # "Pontos.shp" is another layer on a case-sensitive file system.
+  parts <- parts[startsWith(basename(parts), paste0(clean_name, "."))]
   if (length(parts) == 0) {
     cli::cli_abort("No Shapefile found in {.path {shp_dir}}.")
   }
@@ -77,13 +65,28 @@ zip_shapefile <- function(out_dir, file_name) {
     )
   }
 
-  path <- write_via_spec(
-    SHP_ZIP_SPEC,
-    parts,
-    out_dir,
-    clean_name,
-    overwrite = TRUE
+  # Only a tested archive takes the final name, so a failure keeps the old one.
+  path <- file.path(out_dir, paste0(clean_name, ".zip"))
+  tmp <- tempfile("zip_", tmpdir = out_dir, fileext = ".zip")
+  on.exit(suppressWarnings(file.remove(tmp)), add = TRUE)
+  call <- rlang::current_env()
+  tryCatch(
+    {
+      zip::zip(tmp, files = parts, mode = "cherry-pick")
+      check_shapefile_zip(tmp, parts)
+      if (!file.rename(tmp, path)) {
+        cli::cli_abort("Could not write to {.path {path}}.")
+      }
+    },
+    error = function(e) {
+      cli::cli_abort(
+        "Failed to zip {.path {shp_dir}}.",
+        parent = e,
+        call = call
+      )
+    }
   )
+  cli::cli_inform("Exported ZIP: {.file {basename(path)}}")
 
   kept <- parts[!suppressWarnings(file.remove(parts))]
   if (length(kept) > 0) {
