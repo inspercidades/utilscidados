@@ -52,9 +52,10 @@ file name, since a shapefile is a set of sidecar files (\code{.shp},
 Use \code{build_data_dictionary(short_names = TRUE)} to record both names
 in the data dictionary.
 \item After writing, the Shapefile's feature and field counts are checked
-against \code{shp}. A failed or incomplete Shapefile raises an error and
-its partial files are removed. Failures in the other formats only
-warn.
+against \code{shp}.
+\item If a format fails to write, or the Shapefile is incomplete, the
+function aborts and removes that format's files, including a file it
+was replacing. Formats written before the failure are kept.
 \item GeoParquet is written via \code{\link[sfarrow:st_write_parquet]{sfarrow::st_write_parquet()}}.
 }
 }

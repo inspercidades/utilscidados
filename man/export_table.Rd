@@ -46,6 +46,10 @@ and gets a \code{.csv.gz} extension. Excel sheets hold at most 1,048,575
 data rows and 16,384 columns. Above either limit, \code{export_table()}
 aborts if \code{"xlsx"} was requested by name, and otherwise skips the
 xlsx file with a warning and writes the other formats.
+
+If a format fails to write, \code{export_table()} aborts and removes that
+format's file, including a file it was replacing. Formats written before
+the failure are kept.
 }
 \examples{
 \dontrun{
