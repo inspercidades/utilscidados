@@ -60,7 +60,8 @@ SHP_FORMATS <- list(
         shp,
         path,
         quiet = TRUE,
-        delete_dsn = overwrite && file.exists(path)
+        delete_dsn = overwrite && file.exists(path),
+        layer_options = "ENCODING=UTF-8"
       )
       check_shapefile(path, n_rows = nrow(shp), n_fields = ncol(shp) - 1)
     },
@@ -90,9 +91,10 @@ SHP_FORMATS <- list(
 #'   to the current working directory; created if it does not exist.
 #' @param extension Character vector of format(s) to export. Valid:
 #'   * `"all"` (default): geojson, gpkg, shp, geoparquet
-#'   * `"dataverse"`: geojson, gpkg, shp, geoparquet
 #'   * One or more of: `"geojson"`, `"gpkg"`, `"shp"`,
 #'     `"geoparquet"` (or `"parquet"` as a synonym)
+#'   * `"dataverse"`: legacy preset for geojson, gpkg, shp, geoparquet. It
+#'     keeps working for existing scripts. List the formats in new code.
 #' @param overwrite Logical. If `TRUE`, existing files are replaced. If
 #'   `FALSE` (default), existing files are skipped with a warning.
 #'
@@ -101,7 +103,11 @@ SHP_FORMATS <- list(
 #'   GeoPackage, Shapefile, and GeoParquet retain the input CRS.
 #' * Shapefile is written to a subdirectory named after the cleaned
 #'   file name, since a shapefile is a set of sidecar files (`.shp`,
-#'   `.shx`, `.dbf`, ...).
+#'   `.shx`, `.dbf`, ...). Use [zip_shapefile()] to pack them into one
+#'   archive.
+#' * Shapefile text is written in UTF-8. A text field holds at most 254
+#'   bytes, and an accented letter takes two. GDAL cuts longer text with a
+#'   warning.
 #' * Shapefile column names longer than 10 bytes are shortened with
 #'   [make_short_names()]; the other formats keep the original names.
 #'   Use `build_data_dictionary(short_names = TRUE)` to record both names
@@ -129,7 +135,8 @@ SHP_FORMATS <- list(
 #' )
 #' }
 #'
-#' @seealso [sf::st_write()], [export_table()], [make_short_names()].
+#' @seealso [sf::st_write()], [export_table()], [zip_shapefile()],
+#'   [make_short_names()].
 #' @importFrom sfarrow st_write_parquet
 #' @export
 export_shapefile <- function(
@@ -257,6 +264,7 @@ check_shapefile <- function(path, n_rows, n_fields) {
 list_shapefile_parts <- function(path) {
   clean_name <- tools::file_path_sans_ext(basename(path))
   candidates <- list.files(dirname(path), full.names = TRUE)
+  candidates <- candidates[!dir.exists(candidates)]
   candidate_names <- tolower(basename(candidates))
   prefix <- paste0(tolower(clean_name), ".")
   has_stem <- startsWith(candidate_names, prefix)

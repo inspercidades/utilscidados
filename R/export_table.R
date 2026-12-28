@@ -70,7 +70,7 @@ TABLE_FORMATS <- list(
 #'   to the current working directory; created if it does not exist.
 #' @param extension Character vector of format(s) to export. Valid:
 #'   * `"all"` (default): csv, xlsx, parquet, rds, feather
-#'   * `"dataverse"`: csv, xlsx, parquet (formats accepted by Dataverse)
+#'   * `"dataverse"`: csv, xlsx, parquet
 #'   * One or more of: `"csv"`, `"xlsx"`, `"parquet"`, `"rds"`, `"feather"`
 #' @param overwrite Logical. If `TRUE`, existing files are replaced. If
 #'   `FALSE` (default), existing files are skipped with a warning.

@@ -24,7 +24,7 @@ to the current working directory; created if it does not exist.}
 \item{extension}{Character vector of format(s) to export. Valid:
 \itemize{
 \item \code{"all"} (default): csv, xlsx, parquet, rds, feather
-\item \code{"dataverse"}: csv, xlsx, parquet (formats accepted by Dataverse)
+\item \code{"dataverse"}: csv, xlsx, parquet
 \item One or more of: \code{"csv"}, \code{"xlsx"}, \code{"parquet"}, \code{"rds"}, \code{"feather"}
 }}
 

@@ -24,9 +24,10 @@ to the current working directory; created if it does not exist.}
 \item{extension}{Character vector of format(s) to export. Valid:
 \itemize{
 \item \code{"all"} (default): geojson, gpkg, shp, geoparquet
-\item \code{"dataverse"}: geojson, gpkg, shp, geoparquet
 \item One or more of: \code{"geojson"}, \code{"gpkg"}, \code{"shp"},
 \code{"geoparquet"} (or \code{"parquet"} as a synonym)
+\item \code{"dataverse"}: legacy preset for geojson, gpkg, shp, geoparquet. It
+keeps working for existing scripts. List the formats in new code.
 }}
 
 \item{overwrite}{Logical. If \code{TRUE}, existing files are replaced. If
@@ -46,7 +47,11 @@ common output directory, using a sanitised base file name.
 GeoPackage, Shapefile, and GeoParquet retain the input CRS.
 \item Shapefile is written to a subdirectory named after the cleaned
 file name, since a shapefile is a set of sidecar files (\code{.shp},
-\code{.shx}, \code{.dbf}, ...).
+\code{.shx}, \code{.dbf}, ...). Use \code{\link[=zip_shapefile]{zip_shapefile()}} to pack them into one
+archive.
+\item Shapefile text is written in UTF-8. A text field holds at most 254
+bytes, and an accented letter takes two. GDAL cuts longer text with a
+warning.
 \item Shapefile column names longer than 10 bytes are shortened with
 \code{\link[=make_short_names]{make_short_names()}}; the other formats keep the original names.
 Use \code{build_data_dictionary(short_names = TRUE)} to record both names
@@ -74,5 +79,6 @@ export_shapefile(
 
 }
 \seealso{
-\code{\link[sf:st_write]{sf::st_write()}}, \code{\link[=export_table]{export_table()}}, \code{\link[=make_short_names]{make_short_names()}}.
+\code{\link[sf:st_write]{sf::st_write()}}, \code{\link[=export_table]{export_table()}}, \code{\link[=zip_shapefile]{zip_shapefile()}},
+\code{\link[=make_short_names]{make_short_names()}}.
 }

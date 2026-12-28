@@ -2,10 +2,9 @@
 #'
 #' The package supports two recurring workflows at Insper Cidades:
 #'
-#' 1. Standardised data exports compliant with Insper's Dataverse
-#'    protocols, including file-format coverage, sanitised file names,
-#'    column-level metadata (data dictionaries), README skeletons, and
-#'    metadata workbook management.
+#' 1. Data exports for publication on Insper's Dataverse, including
+#'    sanitised file names, column-level metadata (data dictionaries),
+#'    README skeletons, and metadata workbook management.
 #' 2. A simplified shapefile -> Mapbox Studio (GeoPortal) pipeline,
 #'    with WGS84 GeoJSON output and consistent naming.
 #'
@@ -13,6 +12,7 @@
 #' * [export_table()] - write a data frame to csv / xlsx / parquet / rds / feather
 #' * [export_shapefile()] - write an `sf` object to geojson / gpkg / shp / geoparquet
 #' * [export_geopackage()] - write a list of `sf` objects as layers of one gpkg
+#' * [zip_shapefile()] - zip an exported Shapefile and remove the loose files
 #' * [export_tables_to_excel()] - write a list of data frames to a multi-sheet xlsx
 #' * [export_point_table()] - write a point layer as a table with longitude
 #'   and latitude
@@ -29,8 +29,8 @@
 #' * [check_spatial_crs()] - check that shipped spatial files use the EPSG
 #'   code stated in the metadata
 #'
-#' Pass `extension = "dataverse"` to the exporters to select the
-#' Dataverse-compliant subset of formats.
+#' Each project decides which formats it delivers and lists them in
+#' `extension`.
 #'
 #' @keywords internal
 "_PACKAGE"
