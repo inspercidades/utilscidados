@@ -9,6 +9,8 @@
 
 ## New features
 
+* Added `export_geopackage()`, which writes a named list of `sf` objects
+  as layers of one GeoPackage (#47).
 * Added `export_point_table()`, which writes a point layer to csv and xlsx
   with `longitude` and `latitude` columns in EPSG:4326 (#48).
 

@@ -12,6 +12,7 @@
 #' @section Main functions:
 #' * [export_table()] - write a data frame to csv / xlsx / parquet / rds / feather
 #' * [export_shapefile()] - write an `sf` object to geojson / gpkg / shp / geoparquet
+#' * [export_geopackage()] - write a list of `sf` objects as layers of one gpkg
 #' * [export_tables_to_excel()] - write a list of data frames to a multi-sheet xlsx
 #' * [export_point_table()] - write a point layer as a table with longitude
 #'   and latitude

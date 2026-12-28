@@ -78,6 +78,14 @@ It handles CRS and files as follows.
   because a shapefile is a set of sidecar files (`.shp`,
   `.shx`, `.dbf`, ...).
 
+To ship several layers in one GeoPackage, pass a named list to
+`export_geopackage()`. Each element becomes a layer and keeps its CRS:
+
+```{r}
+layers <- list(counties = nc, centroids = sf::st_centroid(nc))
+export_geopackage(layers, "north_carolina_layers", out_dir = out)
+```
+
 ## Uploading a layer to Mapbox Studio (GeoPortal)
 
 For layers that need to be served from GeoPortal, `mapbox_upload()`
