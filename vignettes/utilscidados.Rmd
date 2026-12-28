@@ -100,8 +100,8 @@ mapbox_upload(
 
 ## Exporting point layers as tables
 
-Point layers also ship as csv and xlsx, so readers without GIS tools can
-open them. `export_point_table()` replaces the geometry with `longitude`
+`export_point_table()` writes a point layer to csv and xlsx, so readers
+without GIS tools can open it. It replaces the geometry with `longitude`
 and `latitude` columns in EPSG:4326:
 
 ```{r}

@@ -8,9 +8,8 @@
 #'
 #' @param shp An `sf` object with `POINT` geometries and a CRS.
 #' @inheritParams export_table
-#' @param extension Character vector of format(s) to export. Valid:
-#'   * `"dataverse"` (default): csv, xlsx
-#'   * One or more of: `"csv"`, `"xlsx"`
+#' @param extension Character vector of format(s) to export: `"csv"`,
+#'   `"xlsx"`, or both (default).
 #'
 #' @details
 #' * Coordinates are in WGS84 (EPSG:4326), whatever the CRS of `shp`.
@@ -22,9 +21,8 @@
 #'   or if `shp` already has a `longitude` or `latitude` column.
 #' * Parquet is not offered because the file would have the same name as
 #'   the GeoParquet written by [export_shapefile()].
-#' * Above Excel's limits, `"dataverse"` skips the xlsx file with a
-#'   warning, and `"xlsx"` requested by name aborts, as in
-#'   [export_table()].
+#' * If the table exceeds Excel's limits, the function aborts before writing
+#'   unless `extension = "csv"`. See [export_table()] for the limits.
 #'
 #' @return Invisibly returns a character vector of paths to successfully
 #'   exported files.
@@ -41,30 +39,20 @@ export_point_table <- function(
   shp,
   file_name,
   out_dir = getwd(),
-  extension = "dataverse",
+  extension = c("csv", "xlsx"),
   overwrite = FALSE
 ) {
   if (!inherits(shp, "sf")) {
     cli::cli_abort("Argument {.arg shp} must be an {.cls sf} object.")
   }
-  check_extension(extension, c("dataverse", "csv", "xlsx"))
+  check_extension(extension, c("csv", "xlsx"))
   dat <- point_layer_to_table(shp)
-
-  formats <- extension
-  if ("dataverse" %in% extension) {
-    formats <- c("csv", "xlsx")
-    excel_issue <- excel_limit_issue(dat)
-    if (!is.null(excel_issue) && !"xlsx" %in% extension) {
-      cli::cli_warn("Skipped xlsx: {excel_issue}.")
-      formats <- "csv"
-    }
-  }
 
   return(export_table(
     dat,
     file_name,
     out_dir = out_dir,
-    extension = formats,
+    extension = extension,
     overwrite = overwrite
   ))
 }

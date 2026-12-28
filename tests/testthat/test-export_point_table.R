@@ -46,11 +46,14 @@ test_that("export_point_table() writes only the formats requested by name", {
   )
   expect_identical(list.files(out_dir), "pontos.csv")
 
-  # A plain Parquet table would replace the layer's GeoParquet.
-  expect_error(
-    export_point_table(local_points(), "pontos", out_dir, "parquet"),
-    "extension"
-  )
+  # A plain Parquet table would replace the layer's GeoParquet. The
+  # "dataverse" preset includes Parquet in export_table().
+  for (extension in c("parquet", "dataverse")) {
+    expect_error(
+      export_point_table(local_points(), "pontos", out_dir, extension),
+      "extension"
+    )
+  }
 })
 
 test_that("export_point_table() keeps existing files unless overwrite = TRUE", {
@@ -73,22 +76,21 @@ test_that("export_point_table() keeps existing files unless overwrite = TRUE", {
   expect_equal(nrow(utils::read.csv(path)), 1)
 })
 
-test_that("export_point_table() treats xlsx above Excel's limits like export_table()", {
+test_that("export_point_table() aborts above Excel's limits before writing", {
   out_dir <- withr::local_tempdir()
   wide <- cbind(
     local_points(),
     as.data.frame(matrix(1L, nrow = 3, ncol = 16381))
   )
 
-  expect_warning(
-    paths <- suppressMessages(export_point_table(wide, "wide", out_dir)),
-    "Skipped xlsx"
-  )
-  expect_identical(basename(paths), "wide.csv")
   expect_error(
-    suppressMessages(export_point_table(wide, "wide", out_dir, "xlsx")),
+    suppressMessages(export_point_table(wide, "wide", out_dir)),
     "Cannot write xlsx"
   )
+  expect_length(list.files(out_dir), 0)
+
+  paths <- suppressMessages(export_point_table(wide, "wide", out_dir, "csv"))
+  expect_identical(basename(paths), "wide.csv")
 })
 
 test_that("export_point_table() accepts empty geometries of any type", {

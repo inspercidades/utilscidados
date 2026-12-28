@@ -8,7 +8,7 @@ export_point_table(
   shp,
   file_name,
   out_dir = getwd(),
-  extension = "dataverse",
+  extension = c("csv", "xlsx"),
   overwrite = FALSE
 )
 }
@@ -21,11 +21,8 @@ extension). Required. Will be sanitised for filesystem safety.}
 \item{out_dir}{Character scalar with the output directory. Defaults
 to the current working directory; created if it does not exist.}
 
-\item{extension}{Character vector of format(s) to export. Valid:
-\itemize{
-\item \code{"dataverse"} (default): csv, xlsx
-\item One or more of: \code{"csv"}, \code{"xlsx"}
-}}
+\item{extension}{Character vector of format(s) to export: \code{"csv"},
+\code{"xlsx"}, or both (default).}
 
 \item{overwrite}{Logical. If \code{TRUE}, existing files are replaced. If
 \code{FALSE} (default), existing files are skipped with a warning.}
@@ -50,9 +47,8 @@ includes \code{MULTIPOINT}, if a point has no valid location in EPSG:4326,
 or if \code{shp} already has a \code{longitude} or \code{latitude} column.
 \item Parquet is not offered because the file would have the same name as
 the GeoParquet written by \code{\link[=export_shapefile]{export_shapefile()}}.
-\item Above Excel's limits, \code{"dataverse"} skips the xlsx file with a
-warning, and \code{"xlsx"} requested by name aborts, as in
-\code{\link[=export_table]{export_table()}}.
+\item If the table exceeds Excel's limits, the function aborts before writing
+unless \code{extension = "csv"}. See \code{\link[=export_table]{export_table()}} for the limits.
 }
 }
 \examples{
