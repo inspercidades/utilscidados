@@ -44,7 +44,8 @@ Empty geometries get missing coordinates.
 reads them from files, whatever \code{\link[sf:st_crs]{sf::st_axis_order()}} says.
 \item The function aborts if a non-empty geometry is not a \code{POINT}, which
 includes \code{MULTIPOINT}, if a point has no valid location in EPSG:4326,
-or if \code{shp} already has a \code{longitude} or \code{latitude} column.
+or if \code{shp} already has a \code{longitude}, \code{latitude} or second geometry
+column.
 \item Parquet is not offered because the file would have the same name as
 the GeoParquet written by \code{\link[=export_shapefile]{export_shapefile()}}.
 \item If the table exceeds Excel's limits, the function aborts before writing

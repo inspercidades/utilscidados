@@ -131,6 +131,17 @@ test_that("export_point_table() exports a layer without rows", {
   expect_identical(names(csv), c("id", "nome", "longitude", "latitude"))
 })
 
+test_that("export_point_table() accepts a point on the antimeridian", {
+  # PROJ returns -180.00000000000003 for this point.
+  edge <- sf::st_sfc(sf::st_point(c(180, 0)), crs = 4326)
+  points <- sf::st_sf(id = 1, geometry = sf::st_transform(edge, 32601))
+
+  path <- suppressMessages(
+    export_point_table(points, "p", withr::local_tempdir(), "csv")
+  )
+  expect_equal(abs(utils::read.csv(path)$longitude), 180)
+})
+
 test_that("export_point_table() aborts on impossible coordinates", {
   out_dir <- withr::local_tempdir()
   bad_points <- list(c(Inf, -3.7), c(-38.5, 97), c(500, -3.7))
@@ -158,6 +169,9 @@ test_that("export_point_table() aborts on layers it cannot convert", {
   )
   expect_aborts(sf::st_set_crs(points, NA), "CRS")
   expect_aborts(transform(points, longitude = 1), "longitude")
+  two_geometries <- points
+  two_geometries$area <- sf::st_buffer(sf::st_geometry(points), 1)
+  expect_aborts(two_geometries, "area")
 
   # This point has no location in WGS84, so it must not become a blank row.
   far <- sf::st_sf(
