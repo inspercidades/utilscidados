@@ -1,4 +1,4 @@
-# utilscidados (development version)
+# utilscidados 0.3.0
 
 ## Breaking changes
 
@@ -6,6 +6,10 @@
   a requested format fails to write, and to remove that format's file. They
   used to warn and return fewer paths, except for Shapefile. Skipping xlsx
   above Excel's limits still only warns (#46).
+* Changed `export_shapefile()` to write Shapefile text in UTF-8, with a
+  `.cpg` file. Characters outside Latin-1 used to become "?". Accented
+  letters now take two of the 254 bytes in a text field, so long text can
+  be cut sooner, with a warning (#45).
 
 ## New features
 
@@ -16,6 +20,18 @@
 * Added support for a named list of tables in `build_data_dictionary()`.
   It returns one dictionary with a `tabela` column, and `tbl_description`
   accepts a `table_name` column to tell the tables apart (#49).
+* Added `zip_shapefile()`, which packs an exported Shapefile into one
+  tested archive and removes the loose files (#45).
+
+## Documentation
+
+* Documented the `"dataverse"` preset of `export_shapefile()` as legacy.
+  It still writes geojson, gpkg, shp and geoparquet, and new code should
+  list its formats (#45).
+
+## Dependencies
+
+* Added `zip` to Imports.
 
 # utilscidados 0.2.0
 

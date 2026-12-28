@@ -1,6 +1,6 @@
 Package: utilscidados
 Title: Internal Helper Functions for Data Work at Insper Cidades
-Version: 0.2.0.9000
+Version: 0.3.0
 Authors@R:
     person("Vinicius", "Oike",
            email = "viniciusor@insper.edu.br",
@@ -32,7 +32,8 @@ Imports:
     stringr,
     tibble,
     tidyr,
-    utils
+    utils,
+    zip
 Suggests:
     bit64,
     knitr,

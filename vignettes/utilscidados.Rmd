@@ -23,8 +23,9 @@ library(utilscidados)
 
 ## What this package is for
 
-`utilscidados` applies the data protocols of Insper Cidades, so every
-dataset we export, document, and publish follows the same rules.
+`utilscidados` writes, checks, and documents data files for Insper Cidades.
+Each project decides which formats it delivers and lists them in its own
+scripts.
 
 The chunks below are not evaluated when the vignette is built; copy
 them into a session if you want to try them.
@@ -51,8 +52,7 @@ export_table(
 ```
 
 `extension = "all"` writes every supported format; `extension =
-"dataverse"` writes the formats accepted by Dataverse (csv, xlsx,
-parquet).
+"dataverse"` is a preset for csv, xlsx, and parquet.
 
 CSV output is gzip-compressed for data frames above 2 million rows
 (file extension becomes `.csv.gz`). Above Excel's row or column limit,
@@ -67,8 +67,17 @@ arguments as `export_table()`:
 ```{r}
 nc <- sf::st_read(system.file("shape/nc.shp", package = "sf"))
 
-export_shapefile(nc, "north_carolina", out_dir = out, extension = "dataverse")
+export_shapefile(
+  nc,
+  "north_carolina",
+  out_dir = out,
+  extension = c("gpkg", "geoparquet", "shp")
+)
 ```
+
+The `"dataverse"` preset of `export_shapefile()` still writes geojson,
+gpkg, shp, and geoparquet, but it is kept only for existing scripts. List
+the formats in new code.
 
 It handles CRS and files as follows.
 
@@ -77,6 +86,14 @@ It handles CRS and files as follows.
 * Shapefile output is placed in a subdirectory named after the file,
   because a shapefile is a set of sidecar files (`.shp`,
   `.shx`, `.dbf`, ...).
+* Shapefile text is written in UTF-8.
+
+`zip_shapefile()` packs those files into one archive, tests it, and then
+removes the loose files:
+
+```{r}
+zip_shapefile(out, "north_carolina") # writes north_carolina.zip
+```
 
 To ship several layers in one GeoPackage, pass a named list to
 `export_geopackage()`. Each element becomes a layer and keeps its CRS:

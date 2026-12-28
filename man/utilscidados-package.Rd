@@ -10,10 +10,9 @@ The package supports two recurring workflows at Insper Cidades:
 }
 \details{
 \enumerate{
-\item Standardised data exports compliant with Insper's Dataverse
-protocols, including file-format coverage, sanitised file names,
-column-level metadata (data dictionaries), README skeletons, and
-metadata workbook management.
+\item Data exports for publication on Insper's Dataverse, including
+sanitised file names, column-level metadata (data dictionaries),
+README skeletons, and metadata workbook management.
 \item A simplified shapefile -> Mapbox Studio (GeoPortal) pipeline,
 with WGS84 GeoJSON output and consistent naming.
 }
@@ -24,6 +23,7 @@ with WGS84 GeoJSON output and consistent naming.
 \item \code{\link[=export_table]{export_table()}} - write a data frame to csv / xlsx / parquet / rds / feather
 \item \code{\link[=export_shapefile]{export_shapefile()}} - write an \code{sf} object to geojson / gpkg / shp / geoparquet
 \item \code{\link[=export_geopackage]{export_geopackage()}} - write a list of \code{sf} objects as layers of one gpkg
+\item \code{\link[=zip_shapefile]{zip_shapefile()}} - zip an exported Shapefile and remove the loose files
 \item \code{\link[=export_tables_to_excel]{export_tables_to_excel()}} - write a list of data frames to a multi-sheet xlsx
 \item \code{\link[=export_point_table]{export_point_table()}} - write a point layer as a table with longitude
 and latitude
@@ -41,8 +41,8 @@ placeholder markers
 code stated in the metadata
 }
 
-Pass \code{extension = "dataverse"} to the exporters to select the
-Dataverse-compliant subset of formats.
+Each project decides which formats it delivers and lists them in
+\code{extension}.
 }
 
 \seealso{

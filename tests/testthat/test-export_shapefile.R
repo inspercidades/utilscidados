@@ -184,6 +184,47 @@ test_that("a CRS without an EPSG code is reported by its definition", {
   expect_false(any(grepl("unknown CRS", messages)))
 })
 
+test_that("shapefile export keeps text outside Latin-1", {
+  out_dir <- withr::local_tempdir()
+  dat <- local_long_names_sf()
+  dat$nome <- c("Ecolơgica", "São João", "5 €")
+
+  expect_no_warning(suppressMessages(
+    export_shapefile(dat, "pontos", out_dir, extension = "shp")
+  ))
+
+  shp <- sf::st_read(file.path(out_dir, "pontos", "pontos.shp"), quiet = TRUE)
+  expect_identical(shp$nome, dat$nome)
+  # The .cpg file tells other programs which encoding to use.
+  cpg <- file.path(out_dir, "pontos", "pontos.cpg")
+  expect_identical(readLines(cpg, warn = FALSE), "UTF-8")
+})
+
+test_that("shapefile export warns when it cuts long text", {
+  dat <- local_long_names_sf()
+  dat$nome <- strrep("ã", 128) # 256 bytes; a field holds 254
+
+  expect_warning(
+    suppressMessages(
+      export_shapefile(dat, "pontos", withr::local_tempdir(), "shp")
+    ),
+    "truncated"
+  )
+})
+
+test_that('the "dataverse" preset keeps its four spatial formats', {
+  out_dir <- withr::local_tempdir()
+
+  suppressWarnings(suppressMessages(
+    export_shapefile(local_long_names_sf(), "pontos", out_dir, "dataverse")
+  ))
+
+  expect_setequal(
+    list.files(out_dir),
+    c("pontos", "pontos.geojson", "pontos.gpkg", "pontos.parquet")
+  )
+})
+
 test_that("a failed shapefile write removes only shapefile components", {
   out_dir <- withr::local_tempdir()
   shp_dir <- file.path(out_dir, "pontos")
