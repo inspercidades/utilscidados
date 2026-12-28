@@ -34,6 +34,7 @@ dataset we export, document, and publish follows the same rules.
 | `export_shapefile()` | Write an `sf` object to geojson, gpkg, shp and/or geoparquet |
 | `export_geopackage()` | Write a named list of `sf` objects as layers of one gpkg |
 | `export_tables_to_excel()` | Write a named list of data frames to a multi-sheet xlsx file |
+| `export_point_table()` | Write a point layer to csv and xlsx with longitude and latitude |
 | `mapbox_upload()` | Upload an `sf` object to Mapbox Studio (GeoPortal) as a tileset |
 | `build_data_dictionary()` | Build a column-level data dictionary for a dataset |
 | `build_file_index()` | Build an index mapping file names to table/sheet names |
