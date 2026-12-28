@@ -1,5 +1,12 @@
 # utilscidados (development version)
 
+## Breaking changes
+
+* Changed `export_table()` and `export_shapefile()` to raise an error when
+  a requested format fails to write, and to remove that format's file. They
+  used to warn and return fewer paths, except for Shapefile. Skipping xlsx
+  above Excel's limits still only warns (#46).
+
 ## New features
 
 * Added support for a named list of tables in `build_data_dictionary()`.

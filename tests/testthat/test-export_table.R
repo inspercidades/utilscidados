@@ -130,3 +130,120 @@ test_that("explicit XLSX errors tell the caller how to recover", {
     "extension"
   )
 })
+
+test_that("export_table() aborts when a requested format fails to write", {
+  out_dir <- withr::local_tempdir()
+  # Parquet has no complex type, so arrow cannot write this column.
+  dat <- data.frame(id = 1:2, z = c(1i, 2i))
+
+  expect_error(
+    suppressMessages(
+      export_table(dat, "tab", out_dir, extension = c("csv", "parquet"))
+    ),
+    "Failed to export parquet"
+  )
+  expect_error(
+    suppressMessages(
+      export_table(dat, "tab", out_dir, "dataverse", overwrite = TRUE)
+    ),
+    "Failed to export parquet"
+  )
+  expect_setequal(list.files(out_dir), c("tab.csv", "tab.xlsx"))
+})
+
+test_that("a failed export names the caller and keeps the original error", {
+  dat <- data.frame(z = 1i)
+  error <- expect_error(
+    suppressMessages(
+      export_table(dat, "tab", withr::local_tempdir(), "parquet")
+    )
+  )
+
+  expect_identical(as.character(conditionCall(error))[1], "export_table")
+  expect_s3_class(error$parent, "error")
+  expect_match(conditionMessage(error$parent), "infer type")
+})
+
+test_that("a failed export only removes files from its own directory", {
+  root <- withr::local_tempdir()
+  # As a wildcard, `release[1]` matches `release1`.
+  other <- file.path(root, "release1")
+  target <- file.path(root, "release[1]")
+  good <- data.frame(id = 1)
+  suppressMessages(export_table(good, "tab", other, "parquet"))
+  suppressMessages(export_table(good, "tab", target, "parquet"))
+
+  expect_error(
+    suppressMessages(
+      export_table(data.frame(z = 1i), "tab", target, "parquet", TRUE)
+    ),
+    "Failed to export parquet"
+  )
+  expect_true(file.exists(file.path(other, "tab.parquet")))
+  expect_false(file.exists(file.path(target, "tab.parquet")))
+})
+
+test_that("a failed export removes its file from a home directory path", {
+  skip_on_os("windows")
+  home <- withr::local_tempdir()
+  withr::local_envvar(HOME = home)
+  skip_if(path.expand("~") != home, "HOME does not set the home directory")
+  # A directory literally named `~` must not be mistaken for the home one.
+  withr::local_dir(withr::local_tempdir())
+  dir.create(file.path(".", "~", "out"), recursive = TRUE)
+  unrelated <- file.path(".", "~", "out", "tab.parquet")
+  file.create(unrelated)
+  suppressMessages(
+    export_table(data.frame(id = 1), "tab", "~/out", "parquet")
+  )
+
+  expect_error(
+    suppressMessages(
+      export_table(data.frame(z = 1i), "tab", "~/out", "parquet", TRUE)
+    ),
+    "Failed to export parquet"
+  )
+  expect_false(file.exists(file.path(home, "out", "tab.parquet")))
+  expect_true(file.exists(unrelated))
+})
+
+test_that("a failed export says when its file could not be removed", {
+  skip_on_os("windows")
+  out_dir <- withr::local_tempdir()
+  suppressMessages(export_table(data.frame(id = 1), "tab", out_dir, "parquet"))
+  Sys.chmod(out_dir, "0555")
+  withr::defer(Sys.chmod(out_dir, "0755"))
+  skip_if(file.access(out_dir, 2) == 0, "Directory is still writable")
+
+  expect_error(
+    suppressMessages(
+      export_table(data.frame(z = 1i), "tab", out_dir, "parquet", TRUE)
+    ),
+    "Could not remove"
+  )
+})
+
+test_that("export_table() aborts when a directory has the file's name", {
+  out_dir <- withr::local_tempdir()
+  dir.create(file.path(out_dir, "tab.xlsx"))
+
+  expect_error(
+    suppressMessages(
+      export_table(data.frame(id = 1), "tab", out_dir, "xlsx", TRUE)
+    ),
+    "directory"
+  )
+  expect_length(list.files(file.path(out_dir, "tab.xlsx")), 0)
+})
+
+test_that("export_table() does not write an empty csv for a table with no columns", {
+  out_dir <- withr::local_tempdir()
+
+  expect_error(
+    suppressMessages(
+      export_table(data.frame(id = 1:2)[, 0], "tab", out_dir, "csv")
+    ),
+    "Failed to export csv"
+  )
+  expect_length(list.files(out_dir), 0)
+})
