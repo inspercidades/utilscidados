@@ -44,6 +44,8 @@ file, including a file it was replacing.
 \item An existing file with a SQLite \code{-wal} or \code{-journal} file next to it is
 not replaced, and the function aborts. QGIS keeps a \code{-wal} file while a
 GeoPackage is open. Close the file in other programs before exporting.
+\item This check runs once, before writing. If another program starts writing to
+the same file during the export, the file can be corrupted.
 }
 }
 \examples{

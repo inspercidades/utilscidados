@@ -50,6 +50,8 @@ GPKG_LAYERS_SPEC <- list(
 #' * An existing file with a SQLite `-wal` or `-journal` file next to it is
 #'   not replaced, and the function aborts. QGIS keeps a `-wal` file while a
 #'   GeoPackage is open. Close the file in other programs before exporting.
+#' * This check runs once, before writing. If another program starts writing to
+#'   the same file during the export, the file can be corrupted.
 #'
 #' @return Invisibly returns the path to the exported file, or a
 #'   zero-length character vector when an existing file is skipped.
