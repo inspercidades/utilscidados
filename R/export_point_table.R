@@ -18,7 +18,8 @@
 #'   reads them from files, whatever [sf::st_axis_order()] says.
 #' * The function aborts if a non-empty geometry is not a `POINT`, which
 #'   includes `MULTIPOINT`, if a point has no valid location in EPSG:4326,
-#'   or if `shp` already has a `longitude` or `latitude` column.
+#'   or if `shp` already has a `longitude`, `latitude` or second geometry
+#'   column.
 #' * Parquet is not offered because the file would have the same name as
 #'   the GeoParquet written by [export_shapefile()].
 #' * If the table exceeds Excel's limits, the function aborts before writing
@@ -91,6 +92,16 @@ point_layer_to_table <- function(shp, call = rlang::caller_env()) {
   }
 
   dat <- sf::st_drop_geometry(shp)
+  other_geometry <- names(dat)[vapply(dat, inherits, logical(1), what = "sfc")]
+  if (length(other_geometry) > 0) {
+    cli::cli_abort(
+      c(
+        "Argument {.arg shp} has more than one geometry column.",
+        i = "Drop {.val {other_geometry}} before exporting."
+      ),
+      call = call
+    )
+  }
   taken <- intersect(c("longitude", "latitude"), names(dat))
   if (length(taken) > 0) {
     cli::cli_abort(
@@ -110,10 +121,11 @@ point_layer_to_table <- function(shp, call = rlang::caller_env()) {
   if (length(geom) > 0) {
     coords[!is_empty, ] <- sf::st_coordinates(geom)[, c("X", "Y")]
   }
+  # The tolerance absorbs rounding in points on the antimeridian or a pole.
   is_valid <- is.finite(coords[, 1]) &
     is.finite(coords[, 2]) &
-    abs(coords[, 1]) <= 180 &
-    abs(coords[, 2]) <= 90
+    abs(coords[, 1]) <= 180 + 1e-9 &
+    abs(coords[, 2]) <= 90 + 1e-9
   if (!all(is_valid[!is_empty])) {
     cli::cli_abort(
       c(
