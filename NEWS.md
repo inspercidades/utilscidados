@@ -13,6 +13,9 @@
   as layers of one GeoPackage (#47).
 * Added `export_point_table()`, which writes a point layer to csv and xlsx
   with `longitude` and `latitude` columns in EPSG:4326 (#48).
+* Added support for a named list of tables in `build_data_dictionary()`.
+  It returns one dictionary with a `tabela` column, and `tbl_description`
+  accepts a `table_name` column to tell the tables apart (#49).
 
 # utilscidados 0.2.0
 

@@ -8,17 +8,21 @@
 #' publication (e.g. on Dataverse).
 #'
 #' @param dat A `data.frame`, `tibble`, or `sf` object. If `sf`, the
-#'   geometry column gets one row describing its geometry type and CRS.
+#'   geometry column gets one row describing its geometry type and CRS. For
+#'   a dataset with several tables, a named list of these objects.
 #' @param tbl_description Optional `data.frame` with columns
 #'   `col_names` (character) and `description` (character) giving manual
 #'   descriptions for each column. Columns not listed receive an `NA`
-#'   description.
+#'   description. When `dat` is a list, an optional `table_name` column says
+#'   which table each row describes. Without it, the descriptions apply to
+#'   every table. Any other column is ignored when `dat` is a list.
 #' @param short_names Logical. If `TRUE`, adds a `Nome no Shapefile`
 #'   column with the name each column gets in a Shapefile written by
 #'   [export_shapefile()], as returned by [make_short_names()]. Defaults
 #'   to `FALSE`.
 #'
 #' @return A tibble with columns:
+#'   * `tabela` - table name, only when `dat` is a list
 #'   * `Nome da Coluna` - column name
 #'   * `Nome no Shapefile` - column name in the Shapefile, only when
 #'     `short_names = TRUE`; `"-"` for the geometry column
@@ -39,6 +43,23 @@
 #'   description = c("Sepal length in cm", "Iris species")
 #' )
 #' build_data_dictionary(iris, tbl_description = descs)
+#'
+#' # One dictionary for a dataset with several tables
+#' descs <- tibble::tibble(
+#'   table_name = c("flowers", "cars"),
+#'   col_names = c("Species", "mpg"),
+#'   description = c("Iris species", "Miles per gallon")
+#' )
+#' dictionary <- build_data_dictionary(
+#'   list(flowers = iris, cars = mtcars),
+#'   tbl_description = descs
+#' )
+#' export_table(
+#'   dictionary,
+#'   "dicionario",
+#'   out_dir = tempdir(),
+#'   extension = c("csv", "xlsx")
+#' )
 #' }
 #' @export
 build_data_dictionary <- function(
@@ -46,6 +67,10 @@ build_data_dictionary <- function(
   tbl_description = NULL,
   short_names = FALSE
 ) {
+  if (is.list(dat) && !is.data.frame(dat)) {
+    return(build_tables_dictionary(dat, tbl_description, short_names))
+  }
+
   geom_doc <- NULL
   if (inherits(dat, "sf")) {
     all_names <- names(dat)
@@ -54,7 +79,7 @@ build_data_dictionary <- function(
   }
   if (!is.data.frame(dat)) {
     cli::cli_abort(
-      "Argument {.arg dat} must be a {.cls data.frame} or {.cls sf} object."
+      "Argument {.arg dat} must be a {.cls data.frame}, an {.cls sf} object, or a named list of them."
     )
   }
   if (!rlang::is_bool(short_names)) {
@@ -177,6 +202,56 @@ build_file_index <- function(name_file, name_table) {
 }
 
 # Internal helpers ----
+
+#' Stack the dictionaries of several tables
+#'
+#' @param tables A named list of data frames or `sf` objects.
+#' @param tbl_description,short_names See [build_data_dictionary()].
+#' @param call Environment reported in error messages.
+#' @return A tibble with the dictionary rows of every table and their table
+#'   name in `tabela`.
+#' @keywords internal
+#' @noRd
+build_tables_dictionary <- function(
+  tables,
+  tbl_description,
+  short_names,
+  call = rlang::caller_env()
+) {
+  if (length(tables) == 0 || !rlang::is_named(tables)) {
+    cli::cli_abort(
+      "Argument {.arg dat} must be a data frame or a non-empty named list of tables.",
+      call = call
+    )
+  }
+  if (anyDuplicated(names(tables))) {
+    cli::cli_abort("Table names in {.arg dat} must be unique.", call = call)
+  }
+  is_table <- vapply(tables, is.data.frame, logical(1))
+  if (!all(is_table)) {
+    cli::cli_abort(
+      "Every element of {.arg dat} must be a data frame. Check {.val {names(tables)[!is_table]}}.",
+      call = call
+    )
+  }
+
+  docs <- lapply(names(tables), function(name) {
+    descriptions <- tbl_description
+    if (is.data.frame(descriptions)) {
+      descriptions <- as.data.frame(descriptions)
+      if ("table_name" %in% names(descriptions)) {
+        is_current <- descriptions$table_name %in% name
+        descriptions <- descriptions[is_current, , drop = FALSE]
+      }
+      # Other columns could clash with the names of the dictionary columns.
+      keep <- intersect(c("col_names", "description"), names(descriptions))
+      descriptions <- descriptions[keep]
+    }
+    return(build_data_dictionary(tables[[name]], descriptions, short_names))
+  })
+  names(docs) <- names(tables)
+  return(dplyr::bind_rows(docs, .id = "tabela"))
+}
 
 #' Summarise sample values for each column of a data frame
 #'

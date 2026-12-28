@@ -395,3 +395,124 @@ test_that("build_data_dictionary() documents a geometry-only sf", {
   expect_equal(doc[["Valores"]], "POINT · EPSG:4326")
   expect_equal(doc[["Percentual de Preenchimento"]], 100)
 })
+
+# several tables ----
+
+local_tables <- function() {
+  stations <- sf::st_sf(
+    id = 1:2,
+    nome = c("Sé", "Luz"),
+    geometry = sf::st_sfc(
+      sf::st_point(c(0, 0)),
+      sf::st_point(c(1, 1)),
+      crs = 4326
+    )
+  )
+  return(list(estacoes = stations, viagens = data.frame(id = c(1, NA))))
+}
+
+test_that("build_data_dictionary() stacks a named list of tables", {
+  tables <- local_tables()
+  descs <- data.frame(
+    table_name = c("estacoes", "estacoes", "viagens", "outra"),
+    col_names = c("id", "nome", "id", "id"),
+    description = c("Código da estação", "Nome", "Código da viagem", "Outro")
+  )
+
+  doc <- build_data_dictionary(tables, tbl_description = descs)
+
+  expect_identical(names(doc)[1:2], c("tabela", "Nome da Coluna"))
+  expect_identical(
+    doc$tabela,
+    c("estacoes", "estacoes", "estacoes", "viagens")
+  )
+  expect_identical(
+    doc[["Nome da Coluna"]],
+    c("id", "nome", "geometry", "id")
+  )
+  expect_identical(
+    doc[["Descrição"]],
+    c("Código da estação.", "Nome.", NA, "Código da viagem.")
+  )
+  expect_equal(doc[["Percentual de Obs. Ausentes"]], c(0, 0, 0, 50))
+
+  # Each block matches the dictionary of that table alone.
+  alone <- build_data_dictionary(tables$estacoes, descs[1:2, -1])
+  expect_equal(doc[doc$tabela == "estacoes", -1], alone)
+
+  from_dt <- build_data_dictionary(tables, data.table::as.data.table(descs))
+  expect_equal(from_dt, doc)
+})
+
+test_that("descriptions without table_name apply to every table", {
+  descs <- data.frame(col_names = "id", description = "Código")
+  doc <- build_data_dictionary(local_tables(), descs)
+
+  is_id <- doc[["Nome da Coluna"]] == "id"
+  expect_identical(doc[["Descrição"]][is_id], c("Código.", "Código."))
+})
+
+test_that("extra description columns do not change a stacked dictionary", {
+  tables <- local_tables()
+  descs <- data.frame(
+    table_name = "viagens",
+    col_names = "id",
+    description = "Código da viagem"
+  )
+  extra <- cbind(descs, tabela = "outra", valores = "x", nota = "y")
+
+  expect_equal(
+    build_data_dictionary(tables, extra),
+    build_data_dictionary(tables, descs)
+  )
+  # The same holds for descriptions shared by every table.
+  expect_equal(
+    build_data_dictionary(tables, extra[-1]),
+    build_data_dictionary(tables, descs[-1])
+  )
+})
+
+test_that("short_names applies to each table in a list", {
+  tables <- list(
+    a = data.frame(valor_venal_2020 = 1, valor_venal_2021 = 2),
+    b = data.frame(valor_venal_2021 = 1)
+  )
+  doc <- build_data_dictionary(tables, short_names = TRUE)
+
+  expect_identical(
+    doc[["Nome no Shapefile"]],
+    c(make_short_names(names(tables$a)), make_short_names(names(tables$b)))
+  )
+})
+
+test_that("a dictionary of several tables exports to csv and xlsx", {
+  out_dir <- withr::local_tempdir()
+  doc <- build_data_dictionary(local_tables())
+  paths <- suppressMessages(
+    export_table(doc, "dicionario", out_dir, c("csv", "xlsx"))
+  )
+
+  csv <- utils::read.csv(paths[1], encoding = "UTF-8", check.names = FALSE)
+  xlsx <- openxlsx2::read_xlsx(paths[2])
+  expect_identical(csv$tabela, doc$tabela)
+  expect_identical(xlsx$tabela, doc$tabela)
+  expect_identical(names(csv), names(doc))
+  expect_identical(names(xlsx), names(doc))
+})
+
+test_that("build_data_dictionary() rejects lists it cannot label", {
+  tables <- local_tables()
+
+  expect_error(build_data_dictionary("x"), "named list")
+  expect_error(build_data_dictionary(list()), "named list")
+  expect_error(build_data_dictionary(unname(tables)), "named list")
+  expect_error(
+    build_data_dictionary(stats::setNames(tables, c("a", "a"))),
+    "unique"
+  )
+  expect_error(build_data_dictionary(list(a = iris, b = 1:3)), "\"b\"")
+  expect_error(
+    build_data_dictionary(tables, tbl_description = "x"),
+    "tbl_description"
+  )
+})
