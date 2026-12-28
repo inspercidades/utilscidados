@@ -78,6 +78,14 @@ It handles CRS and files as follows.
   because a shapefile is a set of sidecar files (`.shp`,
   `.shx`, `.dbf`, ...).
 
+To ship several layers in one GeoPackage, pass a named list to
+`export_geopackage()`. Each element becomes a layer and keeps its CRS:
+
+```{r}
+layers <- list(counties = nc, centroids = sf::st_centroid(nc))
+export_geopackage(layers, "north_carolina_layers", out_dir = out)
+```
+
 ## Uploading a layer to Mapbox Studio (GeoPortal)
 
 For layers that need to be served from GeoPortal, `mapbox_upload()`
@@ -96,6 +104,16 @@ mapbox_upload(
   simplify = 0.1, # rmapshaper::ms_simplify(keep = 0.1)
   wait = TRUE
 )
+```
+
+## Exporting point layers as tables
+
+`export_point_table()` writes a point layer to csv and xlsx, so readers
+without GIS tools can open it. It replaces the geometry with `longitude`
+and `latitude` columns in EPSG:4326:
+
+```{r}
+export_point_table(sf::st_centroid(nc), "nc_centroids", out_dir = out)
 ```
 
 ## File name sanitizing
